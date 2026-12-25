@@ -53,6 +53,8 @@ class RepoReadmeOutlineItemOut(BaseModel):
 
 class RepoReadmeOut(BaseModel):
     available: bool = False
+    # 空字符串 = 仓库主 README；非空表示 README 里点进来的同仓库文档（如 README.zh-CN.md）
+    path: str = ""
     filename: str = ""
     raw_url: str = ""
     text: str = ""

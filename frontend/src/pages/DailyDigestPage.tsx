@@ -7,6 +7,7 @@ import { LoadingSkeleton } from "../components/common/LoadingSkeleton";
 import { ErrorState } from "../components/common/ErrorState";
 import { EmptyState } from "../components/common/EmptyState";
 import { DigestHeroCard } from "../components/digest/DigestHeroCard";
+import { MonthlyHotSection } from "../components/digest/MonthlyHotSection";
 import { DigestMetrics } from "../components/digest/DigestMetrics";
 import { AgentTraceTimeline } from "../components/digest/AgentTraceTimeline";
 import { SourceHealthGrid } from "../components/digest/SourceHealthGrid";
@@ -86,6 +87,9 @@ export function DailyDigestPage() {
               isRefreshing={isRefreshing}
               refreshMessage={refreshMessage}
             />
+
+            {/* 月度回顾：紧接今日结论，独立请求（失败也不影响日报主体） */}
+            <MonthlyHotSection />
 
             <DigestMetrics digest={digest} />
 

@@ -6,6 +6,7 @@
  * 规则模式下如实标注「结构化抽取」，并给「重新解读」入口。
  */
 
+import { ChevronIcon } from "../../common/ChevronIcon";
 import type { RepoInsight } from "../../../types/githubRepoDetail";
 
 interface RepoInsightHeroProps {
@@ -139,9 +140,7 @@ export function RepoInsightHero({ insight, expanded, onToggle, onRegenerate, reg
       {hasSections ? (
         <button type="button" className="repo-insight__toggle" aria-expanded={expanded} onClick={onToggle}>
           <span>{expanded ? "收起解读" : "展开完整解读"}</span>
-          <span className="repo-insight__toggle-arrow" aria-hidden="true">
-            {expanded ? "⌃" : "⌄"}
-          </span>
+          <ChevronIcon direction={expanded ? "up" : "down"} className="repo-insight__toggle-arrow" />
         </button>
       ) : null}
     </section>

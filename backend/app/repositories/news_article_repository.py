@@ -244,6 +244,64 @@ def list_recent_articles(lookback_hours: int, limit: int = 200) -> list[NewsArti
     return list_articles(lookback_hours=lookback_hours, limit=limit)
 
 
+def list_top_articles(lookback_days: int = 30, limit: int = 8) -> list[NewsArticle]:
+    """按月窗口取「重要度最高」的条目：首页「近一个月最热」板块的数据源。
+
+    与 list_articles 的区别只有排序：这里按重要度降序（同分再看发布时间），
+    因为月度回顾要的是「最值得回看」，不是「最新」。
+    """
+    threshold = datetime.fromtimestamp(
+        datetime.now(timezone.utc).timestamp() - lookback_days * 86400, tz=timezone.utc
+    ).isoformat()
+    sql = """
+        SELECT * FROM news_articles
+        WHERE published_at >= ?
+        ORDER BY importance_score DESC, published_at DESC
+        LIMIT ?
+    """
+    with connect() as connection:
+        rows = connection.execute(sql, (threshold, limit)).fetchall()
+    return [_row_to_article(row) for row in rows]
+
+
+def count_articles_in_days(lookback_days: int = 30) -> int:
+    """月窗口内的收录总量（首页板块用来标注口径）。"""
+    threshold = datetime.fromtimestamp(
+        datetime.now(timezone.utc).timestamp() - lookback_days * 86400, tz=timezone.utc
+    ).isoformat()
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT COUNT(*) AS c FROM news_articles WHERE published_at >= ?", (threshold,)
+        ).fetchone()
+    return int(row["c"])
+
+
+COUNTABLE_COLUMNS = {"company_key": "company_key", "category": "category"}
+
+
+def count_by_dimension_in_days(column: str = "company_key", lookback_days: int = 30, limit: int = 5) -> list[tuple[str, int]]:
+    """月窗口内按公司 / 分类计数：首页板块用来说「这个月谁最刷屏」。
+
+    ``column`` 只接受白名单里的列名，避免把外部参数拼进 SQL。
+    """
+    if column not in COUNTABLE_COLUMNS:
+        raise ValueError(f"不支持的统计维度：{column}")
+    threshold = datetime.fromtimestamp(
+        datetime.now(timezone.utc).timestamp() - lookback_days * 86400, tz=timezone.utc
+    ).isoformat()
+    sql = f"""
+        SELECT {COUNTABLE_COLUMNS[column]} AS key, COUNT(*) AS total
+        FROM news_articles
+        WHERE published_at >= ?
+        GROUP BY key
+        ORDER BY total DESC
+        LIMIT ?
+    """
+    with connect() as connection:
+        rows = connection.execute(sql, (threshold, limit)).fetchall()
+    return [(row["key"], int(row["total"])) for row in rows]
+
+
 def _row_to_article(row) -> NewsArticle:
     return NewsArticle(
         id=row["id"],

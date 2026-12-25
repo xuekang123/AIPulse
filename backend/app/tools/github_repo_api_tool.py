@@ -135,6 +135,33 @@ def fetch_readme_markdown(owner: str, repo: str) -> tuple[str, str, str]:
     raise FileNotFoundError("仓库根目录没有 README（试过 README.md / readme.md / README.rst 等命名）")
 
 
+def fetch_markdown_file(owner: str, repo: str, path: str) -> tuple[str, str, str]:
+    """取仓库里任意一个文件（站内 README 互相跳转时用）：返回 (文本, 文件路径, 原始地址)。
+
+    为什么需要它：中文 README 顶部常有 `[English](README.md)`、`[中文](README.zh-CN.md)`，
+    这类链接属于同一仓库的内部文档。让它们跳到 github.com 新窗口，等于把读者从站内详情页踢出去；
+    走 raw 通道把目标文件取回来，就能在当前卡片里原地切换，而且不消耗 API 配额。
+
+    `path` 直接来自前端（用户点的是 README 里的链接），所以必须自己挡掉路径穿越与非 markdown 文件。
+    """
+    cleaned = (path or "").strip().lstrip("/")
+    if not cleaned or ".." in cleaned or len(cleaned) > 400:
+        raise FileNotFoundError(f"不支持的文档路径：{path}")
+    if not cleaned.lower().endswith((".md", ".markdown", ".mdx", ".rst", ".txt")):
+        raise FileNotFoundError(f"只支持在站内打开 markdown 文档，{cleaned} 请到 GitHub 查看")
+
+    url = f"{GITHUB_RAW_ROOT}/{owner}/{repo}/HEAD/{cleaned}"
+    try:
+        response = get_with_egress_fallback(url)
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code == 404:
+            raise FileNotFoundError(f"仓库里没有这个文件：{cleaned}") from error
+        raise RuntimeError(f"文档抓取失败（HTTP {error.response.status_code}）：{cleaned}") from error
+    if not response.text.strip():
+        raise FileNotFoundError(f"{cleaned} 是空文件")
+    return response.text, cleaned, url
+
+
 def fetch_hot_issues(owner: str, repo: str, limit: int = 8) -> list[dict]:
     """热门 Issue：按评论数倒序取 open 状态，排除 PR（Issues 接口会把 PR 混进来）。"""
     payload = _api_get(

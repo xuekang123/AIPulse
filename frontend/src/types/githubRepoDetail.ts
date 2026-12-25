@@ -47,6 +47,8 @@ export interface RepoReadmeOutlineItem {
 
 export interface RepoReadme {
   available: boolean;
+  /** 空字符串 = 仓库主 README；非空 = README 里点进来的同仓库文档路径 */
+  path: string;
   filename: string;
   raw_url: string;
   text: string;

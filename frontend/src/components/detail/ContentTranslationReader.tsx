@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { fetchContentChunkTranslations } from "../../api/newsDetailApi";
 import type { ArticleContent, ContentTranslation, ContentTranslationChunk } from "../../types/newsDetail";
@@ -41,6 +42,8 @@ export function ContentTranslationReader({
   const [loadingIndices, setLoadingIndices] = useState<number[]>([]);
   const [failed, setFailed] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
+  /** 放大阅读：把这一块浮到整屏（宽度按长文阅读行长收敛），Esc 退出 */
+  const [focusMode, setFocusMode] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const inFlightRef = useRef(false);
 
@@ -123,7 +126,17 @@ export function ContentTranslationReader({
       observer.disconnect();
       target.removeEventListener("scroll", onScroll);
     };
-  }, [failed, loadNext, loadTail, nextIndices.length]);
+  }, [failed, loadNext, loadTail, nextIndices.length, focusMode]);
+
+  // Esc 退出放大；放大时给 body 加个标记类，避免背景仍能被滚轮带着走
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFocusMode(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [focusMode]);
 
   if (!content.ok || !content.text) {
     return (
@@ -145,14 +158,28 @@ export function ContentTranslationReader({
       : `第 ${Math.min(...loadingIndices) + 1}–${Math.max(...loadingIndices) + 1} 段`
     : "";
 
-  return (
-    <section className="analysis__block">
-      <h3 className="analysis__block-title">
-        正文译文
-        <span className="analysis__block-tag">
-          {total > 0 ? `已译 ${translatedCount}/${total} 段 · 模块内滚动续翻` : "按段翻译"}
-        </span>
-      </h3>
+  const panel = (
+    <section
+      className={`analysis__block content-reader-panel${focusMode ? " content-reader-panel--focus" : ""}`}
+      aria-label="正文译文"
+    >
+      <div className="content-reader-panel__head">
+        <h3 className="analysis__block-title">
+          正文译文
+          <span className="analysis__block-tag">
+            {total > 0 ? `已译 ${translatedCount}/${total} 段 · 模块内滚动续翻` : "按段翻译"}
+          </span>
+        </h3>
+        <button
+          type="button"
+          className="button button--ghost button--sm content-reader-panel__zoom"
+          onClick={() => setFocusMode((value) => !value)}
+          aria-pressed={focusMode}
+          title={focusMode ? "退出放大（Esc）" : "放大阅读，适合长文逐段读"}
+        >
+          {focusMode ? "退出放大（Esc）" : "放大阅读 ⤢"}
+        </button>
+      </div>
 
       <p className="analysis__note">
         原文 {content.chars.toLocaleString()} 字符，按 {content.chunk_size} 字符一段切成 {total} 段；
@@ -160,7 +187,7 @@ export function ContentTranslationReader({
         译文逐段落库，下次打开直接命中。
       </p>
 
-      <div className="content-reader">
+      <div className="content-reader" data-scroll-root={focusMode ? "" : undefined}>
         {Array.from({ length: total }).map((_, index) => {
           const chunk = translated[index];
           const trigger =
@@ -213,4 +240,7 @@ export function ContentTranslationReader({
       </div>
     </section>
   );
+
+  // 放大时必须挂到 body：祖先里的 overflow:hidden 会把「超大阴影遮罩」和浮层裁掉
+  return focusMode ? createPortal(panel, document.body) : panel;
 }

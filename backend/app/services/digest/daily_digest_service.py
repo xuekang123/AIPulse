@@ -54,6 +54,8 @@ def assemble_digest(
         headline=narrative.headline,
         overview=narrative.overview,
         key_takeaways=narrative.key_takeaways,
+        takeaway_reasons=narrative.takeaway_reasons,
+        takeaway_rank_mode=narrative.rank_mode,
         takeaway_refs=narrative.takeaway_refs,
         news=news,
         github_daily=github_daily,

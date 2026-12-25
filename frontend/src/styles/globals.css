@@ -769,8 +769,263 @@ ul {
   padding-top: 2px;
 }
 
-/* 5.2 新闻卡片 */
-.news-list {
+/* v0.11：要点带「为什么值得关注」，标题行标明是 AI 排序还是规则排序 */
+.takeaway-list__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.takeaway-list__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.takeaway-list__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.takeaway-list__reason {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  border-left: 2px solid var(--accent-border);
+  padding-left: 8px;
+}
+
+.takeaway-list__index--top {
+  color: var(--badge-accent-fg);
+  font-weight: 700;
+}
+
+/* 5.1.1 首页「近一个月最热」板块：左资讯 / 右开源，窄屏自动上下堆叠 */
+.monthly-hot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.monthly-hot__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.monthly-hot__title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.monthly-hot__caption {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  max-width: 78ch;
+}
+
+.monthly-hot__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.monthly-hot__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.monthly-hot__column-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.monthly-hot__column-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.monthly-hot__article-list,
+.monthly-hot__repo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.monthly-hot__article,
+.monthly-hot__repo {
+  display: flex;
+  gap: var(--space-3);
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s ease;
+}
+
+.monthly-hot__article:hover,
+.monthly-hot__repo:hover {
+  background: var(--tint-1);
+}
+
+.monthly-hot__rank {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--accent);
+}
+
+.monthly-hot__article-body,
+.monthly-hot__repo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.monthly-hot__article-title {
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 1.55;
+  color: var(--text-primary);
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.monthly-hot__article-title:hover,
+.monthly-hot__repo-name:hover {
+  color: var(--accent);
+}
+
+.monthly-hot__article-meta,
+.monthly-hot__repo-meta {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.monthly-hot__repo-name {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monthly-hot__repo-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.monthly-hot__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--tint-1);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.monthly-hot__note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  border-left: 2px solid var(--accent-border);
+  padding-left: 8px;
+}
+
+.monthly-hot__voices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.monthly-hot__voice-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.monthly-hot__voice-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.monthly-hot__voice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.monthly-hot__voice-chip strong {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.monthly-hot__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 900px) {
+  .monthly-hot__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 5.2 新闻卡片 */.news-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -2563,6 +2818,47 @@ ul {
   margin-top: var(--space-3);
 }
 
+/* 8.2.1 放大阅读：整块浮到屏幕上，正文区自己滚（续翻的滚动根也跟着换成它） */
+.content-reader-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.content-reader-panel__zoom {
+  flex: 0 0 auto;
+}
+
+.content-reader-panel--focus {
+  position: fixed;
+  inset: 3vh 50% auto 50%;
+  transform: translateX(-50%);
+  width: min(880px, 92vw);
+  max-height: 94vh;
+  z-index: 70;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  /* 用超大阴影当遮罩：比再插一个 backdrop 节点省事，也不会被父级的层叠上下文吃掉 */
+  box-shadow: 0 0 0 100vmax rgba(6, 8, 20, 0.62), 0 30px 80px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.content-reader-panel--focus .content-reader {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
+}
+
+.content-reader-panel--focus .analysis__paragraph--body {
+  font-size: 15px;
+  line-height: 1.95;
+}
+
 .content-reader__chunk .analysis__paragraph--body,
 .content-reader__pending .analysis__paragraph--body {
   margin: 0;
@@ -2823,8 +3119,10 @@ body {
 }
 
 .insight-hero__toggle-arrow {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
   line-height: 1;
+  transition: transform 160ms ease;
 }
 
 /* 9.5 窄屏：内部分栏没有意义，退回整页滚动（否则手机上一屏只剩两条缝隙） */
@@ -3221,8 +3519,10 @@ body {
 }
 
 .repo-insight__toggle-arrow {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
   line-height: 1;
+  transition: transform 160ms ease;
 }
 
 .repo-insight--placeholder {
@@ -3317,6 +3617,21 @@ body {
 .repo-readme__title {
   font-size: 15px;
   font-weight: 650;
+}
+
+/* 从 README 点进子文档（如 README.zh-CN.md）时出现的返回入口 */
+.repo-readme__back {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--badge-accent-fg);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.repo-readme__back:hover {
+  text-decoration: underline;
 }
 
 .repo-readme__meta {

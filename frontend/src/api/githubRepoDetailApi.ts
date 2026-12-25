@@ -12,8 +12,8 @@ import type {
 } from "../types/githubRepoDetail";
 import { buildQueryString, requestJson } from "./httpClient";
 
-function stageUrl(owner: string, repo: string, stage: string, refresh: boolean): string {
-  const query = buildQueryString({ refresh: refresh ? true : undefined });
+function stageUrl(owner: string, repo: string, stage: string, refresh: boolean, extra?: Record<string, string | undefined>): string {
+  const query = buildQueryString({ refresh: refresh ? true : undefined, ...extra });
   return `/github/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${stage}${query}`;
 }
 
@@ -21,8 +21,9 @@ export function fetchRepoOverview(owner: string, repo: string, refresh = false):
   return requestJson<RepoOverview>(stageUrl(owner, repo, "overview", refresh));
 }
 
-export function fetchRepoReadme(owner: string, repo: string, refresh = false): Promise<RepoReadme> {
-  return requestJson<RepoReadme>(stageUrl(owner, repo, "readme", refresh));
+/** path 为空 = 主 README；传路径 = 打开同仓库里的其它 markdown（中英文 README 互相切换） */
+export function fetchRepoReadme(owner: string, repo: string, refresh = false, path = ""): Promise<RepoReadme> {
+  return requestJson<RepoReadme>(stageUrl(owner, repo, "readme", refresh, { path: path || undefined }));
 }
 
 export function fetchRepoIssues(owner: string, repo: string, refresh = false): Promise<RepoIssues> {

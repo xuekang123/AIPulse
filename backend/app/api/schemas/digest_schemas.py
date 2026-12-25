@@ -15,6 +15,10 @@ class DailyDigestOut(BaseModel):
     headline: str = ""
     overview: str = ""
     key_takeaways: list[str] = Field(default_factory=list)
+    # 与 key_takeaways 一一对应：这条为什么值得关注（模型写，或无模型时的事实理由）
+    takeaway_reasons: list[str] = Field(default_factory=list)
+    # llm = 模型比较后排序；rule = 按重要度规则排序
+    takeaway_rank_mode: str = "rule"
     # 要点溯源：index 指向 key_takeaways 的下标；模型归纳的要点可能没有对应单条来源
     takeaway_refs: list[TakeawayRef] = Field(default_factory=list)
     news: list[NewsArticleOut] = Field(default_factory=list)

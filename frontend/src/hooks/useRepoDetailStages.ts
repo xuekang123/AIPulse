@@ -35,10 +35,18 @@ export interface RepoDetailStages {
   /** 概览失败：仓库不在榜单里等致命情况，整页只显示这一处错误 */
   error: string | null;
   stageErrors: Partial<Record<keyof StageLoading, string>>;
+  /** 当前展示的 README 文档路径（空 = 主 README） */
+  readmePath: string;
+  /** 是否处在从 README 点进来的子文档里（决定卡片是否显示「返回 README」） */
+  inReadmeSubDoc: boolean;
   refreshAll: () => Promise<void>;
   retryReadme: () => Promise<void>;
   retryIssues: () => Promise<void>;
   regenerateInsight: () => Promise<void>;
+  /** README 里的同仓库文档：在当前卡片里换文档，不新开窗口 */
+  openReadmeDoc: (path: string) => Promise<void>;
+  /** 回到上一层 README（主 README 或上一个文档） */
+  backReadme: () => Promise<void>;
 }
 
 const EMPTY_LOADING: StageLoading = {
@@ -60,6 +68,11 @@ export function useRepoDetailStages(owner: string, repo: string): RepoDetailStag
   const [loading, setLoading] = useState<StageLoading>(EMPTY_LOADING);
   const [error, setError] = useState<string | null>(null);
   const [stageErrors, setStageErrors] = useState<Partial<Record<keyof StageLoading, string>>>({});
+  /** README 里点进来的子文档：当前路径 + 返回栈 */
+  const [readmePath, setReadmePath] = useState("");
+  const [readmeStack, setReadmeStack] = useState<string[]>([]);
+  /** 已看过的文档放内存：来回切中英文 README 不该每次都重新请求 */
+  const readmeDocsRef = useRef(new Map<string, RepoReadme>());
 
   /** 会话号：切换仓库时递增，晚回来的旧响应直接丢弃，避免不同仓库的数据串在一起 */
   const sessionRef = useRef(0);
@@ -78,11 +91,12 @@ export function useRepoDetailStages(owner: string, repo: string): RepoDetailStag
   }, []);
 
   const loadReadme = useCallback(
-    async (session: number, refresh: boolean) => {
+    async (session: number, refresh: boolean, path = "") => {
       patchLoading({ readme: true });
       try {
-        const data = await fetchRepoReadme(owner, repo, refresh);
+        const data = await fetchRepoReadme(owner, repo, refresh, path);
         if (sessionRef.current !== session) return null;
+        readmeDocsRef.current.set(path, data);
         setReadme(data);
         patchError("readme", null);
         return data;
@@ -145,6 +159,10 @@ export function useRepoDetailStages(owner: string, repo: string): RepoDetailStag
         setInsight(null);
         setStageErrors({});
       }
+      // 整页刷新一律回到主 README，并把子文档缓存作废（否则刷完还看着旧文档）
+      setReadmePath("");
+      setReadmeStack([]);
+      readmeDocsRef.current.clear();
       patchLoading({ overview: true });
 
       try {
@@ -178,8 +196,9 @@ export function useRepoDetailStages(owner: string, repo: string): RepoDetailStag
 
   const retryReadme = useCallback(async () => {
     const session = sessionRef.current;
-    await loadReadme(session, true);
-  }, [loadReadme]);
+    // 重试的是「当前正在看的那份文档」，不是永远重抓主 README
+    await loadReadme(session, true, readmePath);
+  }, [loadReadme, readmePath]);
 
   const retryIssues = useCallback(async () => {
     const session = sessionRef.current;
@@ -190,6 +209,37 @@ export function useRepoDetailStages(owner: string, repo: string): RepoDetailStag
     await loadInsight(sessionRef.current, true);
   }, [loadInsight]);
 
+  /** 统一切换 README 文档：命中内存缓存就立刻换，否则在卡片内加载 */
+  const switchReadmeDoc = useCallback(
+    async (target: string, nextStack: string[]) => {
+      const session = sessionRef.current;
+      setReadmePath(target);
+      setReadmeStack(nextStack);
+      const cached = readmeDocsRef.current.get(target);
+      if (cached) {
+        setReadme(cached);
+        patchError("readme", null);
+        return;
+      }
+      await loadReadme(session, false, target);
+    },
+    [loadReadme, patchError],
+  );
+
+  const openReadmeDoc = useCallback(
+    async (path: string) => {
+      if (!path || path === readmePath) return;
+      await switchReadmeDoc(path, [...readmeStack, readmePath]);
+    },
+    [readmePath, readmeStack, switchReadmeDoc],
+  );
+
+  const backReadme = useCallback(async () => {
+    if (readmeStack.length === 0) return;
+    const next = readmeStack[readmeStack.length - 1];
+    await switchReadmeDoc(next, readmeStack.slice(0, -1));
+  }, [readmeStack, switchReadmeDoc]);
+
   return {
     overview,
     readme,
@@ -198,9 +248,13 @@ export function useRepoDetailStages(owner: string, repo: string): RepoDetailStag
     loading,
     error,
     stageErrors,
+    readmePath,
+    inReadmeSubDoc: readmePath !== "",
     refreshAll,
     retryReadme,
     retryIssues,
     regenerateInsight,
+    openReadmeDoc,
+    backReadme,
   };
 }

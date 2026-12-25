@@ -16,6 +16,8 @@ def to_daily_digest_out(digest: DailyDigest) -> DailyDigestOut:
         headline=digest.headline,
         overview=digest.overview,
         key_takeaways=digest.key_takeaways,
+        takeaway_reasons=digest.takeaway_reasons,
+        takeaway_rank_mode=digest.takeaway_rank_mode,
         takeaway_refs=digest.takeaway_refs,
         news=[to_news_article_out(article) for article in digest.news],
         github_daily=[to_github_repository_out(repo) for repo in digest.github_daily],

@@ -1,7 +1,8 @@
-/** 日报头条卡：一眼看到今天的结论（头条、总览、要点）与数据新鲜度 / 收录口径
+/** 日报头条卡：一眼看到今天的结论（头条、总览、值得关注的前几条）与数据新鲜度 / 收录口径
  *
- * 「要点」是日报层的一句话结论，原本没有链接；现在每条要点都带 slug 溯源（takeaway_refs），
- * 规则模式下可直接跳到对应的站内详情页，模型归纳模式下如实说明「没有单条来源」。
+ * 「值得关注」这一块是日报层结论：模型模式由模型排序并逐条写「为什么值得关注」，
+ * 规则模式只按重要度排序、理由只写分数/来源/时间这类可核对事实，并在标题旁标明是哪种。
+ * 每条都尽量带 slug 溯源（takeaway_refs），可直接跳到站内详情页。
  */
 
 import { Link } from "react-router-dom";
@@ -21,6 +22,8 @@ export function DigestHeroCard({ digest, onRefresh, isRefreshing, refreshMessage
   const refs = digest.takeaway_refs ?? [];
   const refByIndex = new Map(refs.map((ref) => [ref.index, ref]));
   const hasAnyRef = refs.length > 0;
+  const reasons = digest.takeaway_reasons ?? [];
+  const isLlmRank = digest.takeaway_rank_mode === "llm";
 
   return (
     <section className="card digest-hero">
@@ -51,17 +54,28 @@ export function DigestHeroCard({ digest, onRefresh, isRefreshing, refreshMessage
 
       {digest.key_takeaways.length > 0 ? (
         <>
+          <div className="takeaway-list__head">
+            <h3 className="takeaway-list__title">今日最值得关注</h3>
+            <span className={isLlmRank ? "badge badge--summary-llm" : "badge badge--summary-excerpt"}>
+              {isLlmRank ? "AI 排序 + 理由" : "规则排序（按重要度）"}
+            </span>
+          </div>
           <p className="takeaway-list__caption">
-            以下 {digest.key_takeaways.length} 条是<strong>日报层结论</strong>（由当天条目归纳得出），不是新闻条目本身；
-            规则模式下每条都标注它出自哪一条，可点进站内详情页看译文与解读。
+            以下是当天最值得看的 {digest.key_takeaways.length} 条（{isLlmRank ? "由模型比较后排序" : "按重要度分数排序"}），
+            每条下面写明<strong>为什么值得关注</strong>；点右侧出处可进站内详情页看译文与解读。
           </p>
           <ul className="takeaway-list">
             {digest.key_takeaways.map((takeaway, index) => {
               const ref = refByIndex.get(index);
               return (
-                <li key={takeaway} className="takeaway-list__item">
-                  <span className="takeaway-list__index">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="takeaway-list__text">{takeaway}</span>
+                <li key={`${takeaway}-${index}`} className="takeaway-list__item">
+                  <span className={`takeaway-list__index${index === 0 ? " takeaway-list__index--top" : ""}`}>
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className="takeaway-list__body">
+                    <span className="takeaway-list__text">{takeaway}</span>
+                    {reasons[index] ? <span className="takeaway-list__reason">为什么重要：{reasons[index]}</span> : null}
+                  </span>
                   {hasAnyRef ? (
                     ref && ref.kind === "news" && ref.news_id ? (
                       <Link className="takeaway-list__ref" to={`/article/${ref.news_id}`}>

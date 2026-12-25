@@ -19,6 +19,7 @@ from app.api.routers import (
     github_repo_detail_router,
     github_router,
     health_router,
+    monthly_highlight_router,
     news_detail_stage_router,
     news_router,
     settings_router,
@@ -119,6 +120,8 @@ def create_app() -> FastAPI:
     api_router.include_router(github_repo_detail_router.router)
     api_router.include_router(github_router.router)
     api_router.include_router(digest_router.router)
+    # 首页「近一个月最热」：路径 /highlights/monthly，与 /digest 并列，不冲突
+    api_router.include_router(monthly_highlight_router.router)
     api_router.include_router(settings_router.router)
     app.include_router(api_router)
     _mount_head_routes(app)

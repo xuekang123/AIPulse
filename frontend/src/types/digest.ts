@@ -38,6 +38,10 @@ export interface DailyDigest {
   headline: string;
   overview: string;
   key_takeaways: string[];
+  /** 与 key_takeaways 一一对应：这条为什么值得关注 */
+  takeaway_reasons: string[];
+  /** llm = 模型按重要性排过序；rule = 按重要度规则排序 */
+  takeaway_rank_mode: "llm" | "rule";
   /** 规则模式下每条要点都对应一条具体新闻/统计；模型归纳的要点可能为空 */
   takeaway_refs: TakeawayRef[];
   news: NewsArticle[];

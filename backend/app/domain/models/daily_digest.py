@@ -48,6 +48,11 @@ class DailyDigest(BaseModel):
     headline: str = ""
     overview: str = ""
     key_takeaways: list[str] = Field(default_factory=list)
+    # 与 key_takeaways 一一对应：这条为什么值得关注
+    # （模型模式由模型写；规则模式只给分数/来源/时间等可核对事实，界面会标明）
+    takeaway_reasons: list[str] = Field(default_factory=list)
+    # llm = 模型按重要性排过序；rule = 按重要度规则排序
+    takeaway_rank_mode: str = "rule"
     takeaway_refs: list[TakeawayRef] = Field(default_factory=list)
     news: list[NewsArticle] = Field(default_factory=list)
     github_daily: list[GithubRepository] = Field(default_factory=list)

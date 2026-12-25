@@ -7,6 +7,7 @@
  * 规则模式下如实标注「结构化速览」，并提供「用模型重新解读」的入口，不假装是 AI 写的。
  */
 
+import { ChevronIcon } from "../common/ChevronIcon";
 import type { ArticleInsight } from "../../types/newsDetail";
 
 interface ArticleInsightPanelProps {
@@ -138,9 +139,7 @@ export function ArticleInsightPanel({
           onClick={onToggle}
         >
           <span>{expanded ? "收起解读，回到译文" : "展开完整解读"}</span>
-          <span className="insight-hero__toggle-arrow" aria-hidden="true">
-            {expanded ? "⌃" : "⌄"}
-          </span>
+          <ChevronIcon direction={expanded ? "up" : "down"} className="insight-hero__toggle-arrow" />
         </button>
       ) : null}
     </section>

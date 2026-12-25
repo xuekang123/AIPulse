@@ -1,10 +1,13 @@
 """README 阶段：拿原文 markdown + 抽出章节大纲，交给前端用 react-markdown 渲染。
 
-两个设计点：
+三个设计点：
 - README 走 raw.githubusercontent.com，不消耗 api.github.com 的 60 次/小时配额，
   所以这一块通常比元信息更快、更可靠；
 - 顺带抽出 `# 标题` 大纲（纯规则、零成本），前端拿它做「跳到哪一节」的小导航，
-  长 README 不用一路滚到底才知道有哪些章节。
+  长 README 不用一路滚到底才知道有哪些章节；
+- `path` 参数让同一仓库里的其它 markdown（如 `README.zh-CN.md`）也能取：
+  README 顶部的「中英文切换」属于仓库内部链接，站内原地切换比踢去 GitHub 更像一个产品。
+  每个 path 用独立的缓存键（`readme::<path>`），互不覆盖。
 """
 
 import re
@@ -17,7 +20,7 @@ from app.repositories.github_repo_cache_repository import (
     load_repo_cache,
     save_repo_cache,
 )
-from app.tools.github_repo_api_tool import fetch_readme_markdown
+from app.tools.github_repo_api_tool import fetch_markdown_file, fetch_readme_markdown
 
 logger = get_logger(__name__)
 
@@ -49,12 +52,20 @@ def extract_outline(markdown_text: str, limit: int = 14) -> list[dict]:
     return outline
 
 
-def build_repo_readme(owner: str, repo: str, refresh: bool = False) -> dict:
+def _cache_kind(path: str) -> str:
+    """主 README 沿用旧键（历史缓存还能用），其它文档按路径分桶。"""
+    return CACHE_KIND_README if not path else f"{CACHE_KIND_README}::{path}"
+
+
+def build_repo_readme(owner: str, repo: str, refresh: bool = False, path: str = "") -> dict:
     full_name = f"{owner}/{repo}"
+    doc_path = (path or "").strip().lstrip("/")
+    kind = _cache_kind(doc_path)
+
     if refresh:
-        clear_repo_cache(full_name, CACHE_KIND_README)
+        clear_repo_cache(full_name, kind)
     else:
-        cached = load_repo_cache(full_name, CACHE_KIND_README)
+        cached = load_repo_cache(full_name, kind)
         if cached is not None:
             payload, fetched_at = cached
             if (
@@ -64,11 +75,15 @@ def build_repo_readme(owner: str, repo: str, refresh: bool = False) -> dict:
                 return payload
 
     try:
-        text, filename, raw_url = fetch_readme_markdown(owner, repo)
+        if doc_path:
+            text, filename, raw_url = fetch_markdown_file(owner, repo, doc_path)
+        else:
+            text, filename, raw_url = fetch_readme_markdown(owner, repo)
     except FileNotFoundError as error:
         payload = {
             "available": False,
-            "filename": "",
+            "path": doc_path,
+            "filename": doc_path,
             "raw_url": "",
             "text": "",
             "char_count": 0,
@@ -77,13 +92,14 @@ def build_repo_readme(owner: str, repo: str, refresh: bool = False) -> dict:
             "note": f"{error}。可以点右上角「在 GitHub 打开」直接看仓库首页与文档站。",
         }
         payload["cache_version"] = README_CACHE_VERSION
-        save_repo_cache(full_name, CACHE_KIND_README, payload)
+        save_repo_cache(full_name, kind, payload)
         return payload
     except Exception as error:  # noqa: BLE001 - README 失败不该让整页报错
-        logger.info("readme stage failed %s: %s", full_name, error)
+        logger.info("readme stage failed %s (%s): %s", full_name, doc_path or "<main>", error)
         payload = {
             "available": False,
-            "filename": "",
+            "path": doc_path,
+            "filename": doc_path,
             "raw_url": "",
             "text": "",
             "char_count": 0,
@@ -92,12 +108,13 @@ def build_repo_readme(owner: str, repo: str, refresh: bool = False) -> dict:
             "note": f"README 这次没抓到（{str(error)[:140]}）。稍后点「重试这一块」即可，不影响其他模块。",
         }
         payload["cache_version"] = README_CACHE_VERSION
-        save_repo_cache(full_name, CACHE_KIND_README, payload)
+        save_repo_cache(full_name, kind, payload)
         return payload
 
     truncated = len(text) > README_MAX_CHARS
     payload = {
         "available": True,
+        "path": doc_path,
         "filename": filename,
         "raw_url": raw_url,
         "text": text[:README_MAX_CHARS],
@@ -105,11 +122,11 @@ def build_repo_readme(owner: str, repo: str, refresh: bool = False) -> dict:
         "truncated": truncated,
         "outline": extract_outline(text),
         "note": (
-            f"README 共 {len(text):,} 字符，这里只渲染前 {README_MAX_CHARS:,} 字符，完整版请点「原文 README」。"
+            f"{filename} 共 {len(text):,} 字符，这里只渲染前 {README_MAX_CHARS:,} 字符，完整版请点「原文 README」。"
             if truncated
             else ""
         ),
     }
     payload["cache_version"] = README_CACHE_VERSION
-    save_repo_cache(full_name, CACHE_KIND_README, payload)
+    save_repo_cache(full_name, kind, payload)
     return payload

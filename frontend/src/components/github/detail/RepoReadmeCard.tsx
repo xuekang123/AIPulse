@@ -3,6 +3,9 @@
  * 长 README 最怕两件事：一是把整页顶成几万像素（页面永远滚不到底），
  * 二是想找某一节只能靠肉眼翻。这里用「卡内滚动 + 章节跳转」解决：
  * 点大纲里的章节，会在卡内滚到对应的标题（用文本匹配，不依赖 markdown 生成 id）。
+ *
+ * v0.11：README 里的同仓库链接（最常见的是顶部的中英文切换）不再新开窗口，
+ * 而是由父组件在同一张卡里换文档；此时标题区多一行面包屑与「返回」。
  */
 
 import { useCallback, useRef } from "react";
@@ -15,9 +18,25 @@ interface RepoReadmeCardProps {
   readme: RepoReadme;
   repoFullName: string;
   onReload: () => void;
+  /** 点到同仓库 markdown 时，在卡内打开 */
+  onOpenDoc: (path: string) => void;
+  /** 从子文档返回上一层（回到主 README 或上一个文档） */
+  onBack: () => void;
+  /** 是否处在「从 README 点进来的子文档」里 */
+  inSubDoc: boolean;
+  /** 当前文档路径（用于面包屑与 key） */
+  docPath: string;
 }
 
-export function RepoReadmeCard({ readme, repoFullName, onReload }: RepoReadmeCardProps) {
+export function RepoReadmeCard({
+  readme,
+  repoFullName,
+  onReload,
+  onOpenDoc,
+  onBack,
+  inSubDoc,
+  docPath,
+}: RepoReadmeCardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const jumpTo = useCallback((title: string) => {
@@ -32,7 +51,12 @@ export function RepoReadmeCard({ readme, repoFullName, onReload }: RepoReadmeCar
     <section className="card repo-readme">
       <header className="repo-readme__head">
         <div className="repo-readme__titles">
-          <h2 className="repo-readme__title">README</h2>
+          {inSubDoc ? (
+            <button type="button" className="repo-readme__back" onClick={onBack}>
+              ← 返回 README
+            </button>
+          ) : null}
+          <h2 className="repo-readme__title">{inSubDoc ? docPath : "README"}</h2>
           <span className="repo-readme__meta">
             {readme.available
               ? `${readme.filename} · ${formatNumber(readme.char_count)} 字符 · ${readme.outline.length} 个章节`
@@ -67,9 +91,14 @@ export function RepoReadmeCard({ readme, repoFullName, onReload }: RepoReadmeCar
         </div>
       ) : null}
 
-      <div className="repo-readme__scroll" ref={scrollRef} data-scroll-root="">
+      <div className="repo-readme__scroll" ref={scrollRef} data-scroll-root="" key={docPath || "main"}>
         {readme.available ? (
-          <MarkdownView markdown={readme.text} repoFullName={repoFullName} />
+          <MarkdownView
+            markdown={readme.text}
+            repoFullName={repoFullName}
+            docPath={docPath || readme.filename}
+            onOpenDoc={onOpenDoc}
+          />
         ) : (
           <p className="repo-readme__empty">{readme.note || "这个仓库没有 README。"}</p>
         )}

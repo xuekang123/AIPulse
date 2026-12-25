@@ -194,6 +194,18 @@ AI_PULSE_LLM_SUMMARY_MAX_ARTICLES=30 # 单次日报最多调用模型多少条�
 
 新增口径的实质是「时间窗 + 数据来源」两个字段，不要把口径写死在组件里。
 
+### 7.1 首页月度板块作为「新板块」的样板（v0.11）
+
+`/api/highlights/monthly` + `MonthlyHotSection` 是一条完整的可复制路径：
+
+1. 仓储层：`repositories/news_article_repository.py` 加查询（`list_top_articles` / `count_by_dimension_in_days`，统计维度走列名白名单，不拼外部字符串）；
+2. 服务层：`services/highlights/monthly_highlight_service.py` 只做「取数 → 排序 → 拼可核对文案」，不调模型；
+3. 契约层：`api/schemas/monthly_highlight_schemas.py` 与前端 `types/highlight.ts` 字段一一对应，口径说明字段（`basis` / `repo_note`）必须放进响应，前端不许自己猜；
+4. 路由：`api/routers/monthly_highlight_router.py` 单独文件，`main.py` 注册；
+5. 前端：`api/highlightApi.ts` → `hooks/useMonthlyHighlights.ts` → `components/digest/MonthlyHotSection.tsx`，挂在页面里只写一行；骨架、失败重试、窄屏堆叠都由组件自己负责。
+
+要加「近一周最热」「某个机构专题」时，复制这条链路、换窗口参数与文案即可，不要改动日报接口。
+
 ---
 
 ## 8. 详情页、翻译、内嵌与要点溯源（v0.4 新增能力的扩展点）

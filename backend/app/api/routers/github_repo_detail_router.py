@@ -39,8 +39,16 @@ def read_repo_overview(owner: str, repo: str, refresh: bool = _REFRESH_QUERY) ->
 
 
 @router.get("/readme", response_model=RepoReadmeOut, summary="阶段 2：README 原文与章节大纲")
-def read_repo_readme(owner: str, repo: str, refresh: bool = _REFRESH_QUERY) -> RepoReadmeOut:
-    return RepoReadmeOut(**build_repo_readme(owner, repo, refresh=refresh))
+def read_repo_readme(
+    owner: str,
+    repo: str,
+    refresh: bool = _REFRESH_QUERY,
+    path: str = Query(
+        default="",
+        description="同仓库内的其它 markdown 文件（如 README.zh-CN.md）：README 里的中英文切换在站内原地打开",
+    ),
+) -> RepoReadmeOut:
+    return RepoReadmeOut(**build_repo_readme(owner, repo, refresh=refresh, path=path))
 
 
 @router.get("/issues", response_model=RepoIssuesOut, summary="阶段 3：热门 Issue（可能被 GitHub 限流）")

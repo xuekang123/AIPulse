@@ -134,6 +134,10 @@ export function RepositoryDetailPage() {
                     readme={stages.readme}
                     repoFullName={stages.overview.full_name}
                     onReload={() => void stages.retryReadme()}
+                    onOpenDoc={(path) => void stages.openReadmeDoc(path)}
+                    onBack={() => void stages.backReadme()}
+                    inSubDoc={stages.inReadmeSubDoc}
+                    docPath={stages.readmePath}
                   />
                 ) : (
                   <section className="card repo-readme repo-readme--placeholder">

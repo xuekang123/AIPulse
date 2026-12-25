@@ -5,8 +5,8 @@
 - 前端：React 18 + Vite 6 + TypeScript + Recharts
 - 后端：Python + FastAPI + LangGraph（状态图编排）+ SQLite
 - 形态：单仓前后端分离，生产模式由 FastAPI 直接托管前端构建产物，一条命令起一个端口
-- 版本：v0.10（2026-12-25，GitHub 仓库有独立详情页：README 用 Markdown 渲染、AI 解读「做了什么 / 用了什么技术 / 影响谁」、热门 Issue 中文注解，四块分阶段加载；不再复用资讯详情页）
-- 上一版：v0.9（文章详情页分模块加载：标题摘要、原文地址、译文、正文、AI 解读各自独立请求，谁先好谁先上屏）
+- 版本：v0.11（2026-12-25，日报前五条改由模型比较后排序并逐条写「为什么值得关注」，首页新增「近一个月最热」板块：资讯热度 Top6（同事件自动合并）+ 开源最猛 Top5；正文译文可放大阅读；README 同仓库链接改为模块内切换）
+- 上一版：v0.10（GitHub 仓库有独立详情页：README 用 Markdown 渲染、AI 解读「做了什么 / 用了什么技术 / 影响谁」、热门 Issue 中文注解，四块分阶段加载；不再复用资讯详情页）
 
 ![每日简报](docs/screenshots/dashboard-desktop.png)
 
@@ -16,7 +16,7 @@
 
 | 问题 | 看板位置 | 数据来源 |
 | --- | --- | --- |
-| 今天 AI 圈发生了什么大事？ | 每日简报 → 头条 + 5 条要点 | 五通道抓取后按重要度排序 |
+| 今天哪几条最值得看、为什么？ | 每日简报 → 今日最值得关注（5 条 + 每条理由） | 模型在当天素材里比较后排序（`takeaway_rank_mode=llm`）；没有模型时按重要度排序并如实标注「规则排序」 |
 | 大厂官方口径说了什么？ | AI 动态 → 官方一手 | OpenAI RSS、Google DeepMind RSS、Meta Engineering、Microsoft Research、Hugging Face、AWS ML、Google Research、Anthropic `/news` 页面解析 |
 | 有没有一手访谈、内部人视角？ | AI 动态 → 人物访谈 | Latent Space、Lex Fridman、No Priors、Interconnects、Simon Willison，配合 HN 人物检索 |
 | GitHub 今天什么涨得最猛？ | GitHub 热榜 → 今日涨星榜 | github.com/trending + star 快照差值 + Search API |
@@ -246,12 +246,13 @@ cd ..\backend
 | POST | `/api/news/{id}/content-translations` | 正文按段续翻：body `{indices:[...]}`（一次 ≤4 段），已缓存的直接回、未缓存的现翻并落库，返回 `{chunk_size, chunk_count, items:[{chunk_index,text_zh,source,model}]}`；详情页滚动到底时自动调用 |
 | POST | `/api/news/translations` | 列表页批量补译：body `{ids:[...]}`，每轮最多新翻 8 条（4 线程），返回已就绪译文与 `pending`（剩余待翻条数），前端据此多轮增量补全 |
 | GET | `/api/github/repositories/{owner}/{repo}/overview` | **仓库详情第 1 阶段（毫秒级）**：榜单事实（今日/本周涨星、名次、抓取时间）+ 可选 GitHub 元信息（Issue 数、License、创建时间、头像、话题）。配额用尽时退回榜单字段，`profile_source=leaderboard` 并在 `profile_note` 写明怎么补 |
-| GET | `/api/github/repositories/{owner}/{repo}/readme?refresh=true` | 第 2 阶段：README 原文（走 `raw.githubusercontent.com`，**不消耗 API 配额**）+ 章节大纲（h1~h3，已剥 Markdown 链接语法）+ 字符数/截断说明 |
+| GET | `/api/github/repositories/{owner}/{repo}/readme?refresh=true&path=README.zh.md` | 第 2 阶段：README 原文（走 `raw.githubusercontent.com`，**不消耗 API 配额**）+ 章节大纲（h1~h3，已剥 Markdown 链接语法）+ 字符数/截断说明；`path` 用于在同仓库内切到其它 Markdown 文档（禁绝对路径与 `..`，只放行 `.md/.markdown/.mdx/.rst/.txt`） |
 | GET | `/api/github/repositories/{owner}/{repo}/issues?refresh=true` | 第 3 阶段：按评论数排序的 open Issue（已排除 PR），返回 `state=ok\|empty\|quota\|failed`；`quota` 带恢复时间与配 token 的办法 |
 | GET | `/api/github/repositories/{owner}/{repo}/insight?refresh=true` | 第 4 阶段：AI 项目解读（一句话定位、做了什么、解决什么、技术栈、架构、影响范围、适合谁、上手步骤、风险、成熟度、热门 Issue 注解），`mode=llm\|rule`，`rule` 时 `note` 明说「不是 AI 解读」 |
 | GET | `/api/github/repositories/{owner}/{repo}` | 兼容端点：仓库基础信息（榜单定位 + 元信息），保留给命令行与旧前端 |
 | GET | `/api/github/leaderboard?period=daily\|weekly&refresh=true` | 榜单，含总星、周期涨星、日均、真实 `captured_at`；默认复用当日冻结快照 |
-| GET | `/api/digest/latest` | 最新日报：头条、要点、指标、渠道健康、LangGraph 轨迹、`summary_mode`、三个窗口 |
+| GET | `/api/digest/latest` | 最新日报：头条、要点、`takeaway_reasons`（每条为什么值得关注）、`takeaway_rank_mode`（`llm` 模型排序 / `rule` 规则排序）、指标、渠道健康、LangGraph 轨迹、`summary_mode`、三个窗口 |
+| GET | `/api/highlights/monthly?days=30` | 首页「近一个月最热」：资讯热度 Top6（按重要度，同一事件自动合并）+ 开源最猛 Top5（优先窗口内 Star 增量，快照不足时退回「日榜上榜次数」并在 `repo_note` 说明）+ 机构 / 话题声量 Top5 |
 | GET | `/api/digest/dates` | 可用日报日期列表（前端历史切换用） |
 | GET | `/api/digest/{date}` | 指定日期日报 |
 | POST | `/api/digest/refresh?force_github=true` | 手动触发一次抓取（单飞，正在跑时返回进行中） |
@@ -311,6 +312,10 @@ cd ..\backend
 | --- | --- |
 | ![每日简报](docs/screenshots/dashboard-desktop.png) | ![每日简报 浅色](docs/screenshots/dashboard-light.png) |
 
+首页「近一个月最热」与「今日最值得关注（AI 排序 + 理由）」（v0.11，1440×2400 整页）：
+
+![首页月度板块](docs/screenshots/digest-monthly-1440.png)
+
 | AI 动态 | GitHub 热榜 |
 | --- | --- |
 | ![AI 动态](docs/screenshots/news-desktop.png) | ![GitHub 热榜](docs/screenshots/github-desktop.png) |
@@ -366,7 +371,9 @@ cd ..\backend
 
 **翻译标注**：卡片与详情页都会标出译文来源——`模型翻译` / `机器翻译` / `未翻译`。列表页首屏先渲染英文原文，随后按 8 条一轮增量补译并就地替换，不会卡在加载态。
 
-**日报要点溯源**：头条卡下方的前 N 条要点是「日报层结论」而非新闻条目本身，规则模式下每条都带「出处 →」跳到对应站内详情页；模型归纳的要点会标注「模型归纳，无单条来源」，不硬造链接。v0.4 之前生成的历史日报没有这个字段，刷新一次即可。要点里的标题也会先过翻译链路，所以刷新后的日报要点是中文（翻译不可用时退回原文，不编造）。
+**日报要点溯源与「为什么重要」（v0.11）**：头条卡下方的「今日最值得关注」是日报层结论：模型模式由模型在当天素材里比较后排序（标题旁标「AI 排序 + 理由」），每条下面写一句「为什么重要」（影响谁、改变了什么、为什么比别的更值得看）；没有模型时按重要度排序并如实标「规则排序」，理由只写可核对的事实（分数、今日名次、来源类型、距今时间），不编推断。同一事件的重复报道只保留一条（标题词 + 中文摘要双指纹去重）。规则模式下每条都带「出处 →」跳到对应站内详情页；模型归纳的要点如果没有可对应条目，会标「模型归纳，无单条来源」，不硬造链接。
+
+**首页「近一个月最热」（v0.11）**：紧接今日结论，独立请求、独立出骨架，失败也不影响日报主体。左栏资讯热度 Top6（近 30 天按重要度，同事件合并），右栏开源最猛 Top5（优先窗口内 Star 增量；快照不足两天时退回「日榜上榜天数」并在卡片里写明口径），底部给出本月机构声量与话题分布。所有名次都能点进站内详情页 / 仓库详情页。
 
 **站内链接一定能点开**：条目 id 与数据库真实行做了双向对齐（`UpsertResult.id_by_url` + `resolve_article`），历史日报快照里的旧 id 也能按 URL 回到当前那条，不会出现「点出处 → 却 404」。
 
@@ -396,6 +403,7 @@ cd ..\backend
 - 展开完整解读时，解读与下方分栏按比例共享高度（分栏保底 42% / 220px），两边都是内部滚动——即「展开」不等于「整页往下铺」，深读靠各自窗口滚。
 - **GitHub API 未配 token 时只有 60 次/小时**：仓库页的 Issue 数与最近推送、热门 Issue、榜单补全都走 `api.github.com`，正常浏览十几页就会打满。打满后页面不报错：概览退回榜单字段（`profile_source=leaderboard`）、Issue 卡显示 `quota` 态与恢复时间。配 `AI_PULSE_GITHUB_TOKEN` 后提到 5000 次/小时。README 走 `raw.githubusercontent.com`，不占这个配额。
 - **仓库详情只在最新日报的双榜范围内可查**：掉出榜单的老仓库访问 `/github/:owner/:repo` 会 404，并提示「可能已掉出榜单」，不做全站任意仓库查询（那会绕过榜单口径，也更容易被 API 限流）。
+- **月度开源榜的分母取决于快照**：Star 增量需要同一仓库在窗口内至少两次快照，冷启动当天算不出来，此时页面退回「日榜上榜天数」口径并在 `repo_note` 里说明，不会拿 0 涨星充数。
 - 本仓库的窄屏截图是 500 CSS 宽实拍（Chrome 无头窗口下限）；320–390px 的布局由 CSS 保证，未逐机型实拍。
 
-扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)，v0.8 中转链接解析与正文抽取见 [docs/迭代-v0.8-中转链接解析与正文抽取.md](docs/迭代-v0.8-中转链接解析与正文抽取.md)，v0.9 分模块加载见 [docs/迭代-v0.9-分模块加载.md](docs/迭代-v0.9-分模块加载.md)，v0.10 仓库详情页见 [docs/迭代-v0.10-仓库详情页.md](docs/迭代-v0.10-仓库详情页.md)。
+扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)，v0.8 中转链接解析与正文抽取见 [docs/迭代-v0.8-中转链接解析与正文抽取.md](docs/迭代-v0.8-中转链接解析与正文抽取.md)，v0.9 分模块加载见 [docs/迭代-v0.9-分模块加载.md](docs/迭代-v0.9-分模块加载.md)，v0.10 仓库详情页见 [docs/迭代-v0.10-仓库详情页.md](docs/迭代-v0.10-仓库详情页.md)，v0.11 前五条理由与月度板块见 [docs/迭代-v0.11-前五条理由与月度板块.md](docs/迭代-v0.11-前五条理由与月度板块.md)。
