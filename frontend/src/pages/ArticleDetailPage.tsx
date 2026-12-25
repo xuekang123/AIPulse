@@ -82,7 +82,7 @@ export function ArticleDetailPage() {
               }
               source={
                 <OriginalEmbedPanel
-                  url={data.article.url}
+                  url={data.content.original_url || data.article.url}
                   embedUrl={data.media.embed_url}
                   canEmbed={data.media.can_embed}
                   kind={data.media.kind}

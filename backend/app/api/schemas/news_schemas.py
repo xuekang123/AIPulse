@@ -70,6 +70,9 @@ class ContentOut(BaseModel):
     chunk_count: int = 0
     # 原文分块：前端做「译文 / 原文对照」用，与 chunk_size 切法一致
     chunks: list[str] = Field(default_factory=list)
+    # Google News 之类聚合器的中转链接会解析成发布方真实地址，前端「打开原文」与内嵌窗口都用它
+    original_url: str = ""
+    is_aggregator_link: bool = False
 
 
 class ContentChunkOut(BaseModel):

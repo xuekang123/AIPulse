@@ -26,6 +26,10 @@ export interface ArticleContent {
   source: "page" | "rss";
   /** ok=false 时后端回填的 RSS 摘要，保证左栏不空白 */
   fallback_text: string;
+  /** 发布方真实地址（Google News 中转链接会被解析成原文地址）；「打开原文」与内嵌窗口用它 */
+  original_url?: string;
+  /** true 表示这条入库时是聚合器跳转链接，展示时说明「已解析到原始媒体」 */
+  is_aggregator_link?: boolean;
   /** 正文按段翻译的块大小（字符数） */
   chunk_size: number;
   /** 正文共切了多少块；0 表示没有可翻的正文 */

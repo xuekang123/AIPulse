@@ -94,7 +94,7 @@ export function OriginalEmbedPanel({
                 onClick={() => setStatus("blocked")}
                 title="内嵌窗口一片空白时点这里，改成说明与跳转按钮"
               >
-                显示空白？
+                内容空白？
               </button>
             </>
           )}
@@ -138,6 +138,13 @@ export function OriginalEmbedPanel({
           />
           {status === "loading" ? <div className="embed-panel__loading">正在载入 {host} …</div> : null}
         </div>
+      )}
+
+      {/* 有些站点既不报错也不触发拦截，只在 iframe 里渲染纯白页：常驻一条说明，别让用户以为本站坏了 */}
+      {status === "blocked" ? null : (
+        <p className="embed-panel__hint">
+          内嵌的是 {host} 的真实网页。若这里一直空白，多数是对方禁止内嵌，点右上「原站打开」在外部阅读。
+        </p>
       )}
 
       {note ? <p className="embed-panel__note">{note}</p> : null}

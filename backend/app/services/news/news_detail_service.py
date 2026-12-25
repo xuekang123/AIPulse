@@ -17,12 +17,19 @@ from app.services.translation.content_chunk_service import (
     translate_chunks,
 )
 from app.services.translation.translation_service import translate_article
+from app.tools.google_news_link_tool import is_google_news_link, resolve_google_news_link
 
 logger = get_logger(__name__)
 
 
 def build_article_detail(article: NewsArticle, *, refresh: bool = False) -> dict:
     media = detect_media(article.url)
+    # Google News 的中转链接要换成发布方真实地址：否则正文抓不到、原文窗口打开的也是跳转壳
+    original_url = article.url
+    if is_google_news_link(article.url):
+        original_url = resolve_google_news_link(article.url) or article.url
+        if original_url != article.url and media.kind == "web":
+            media = detect_media(original_url)
 
     translation = translate_article(
         article.id,
@@ -31,13 +38,16 @@ def build_article_detail(article: NewsArticle, *, refresh: bool = False) -> dict
         force=refresh,
     )
 
-    content_record = fetch_content(article.id, article.url, force=refresh)
+    content_record = fetch_content(article.id, original_url, force=refresh)
     content_payload = {
         "ok": content_record.ok,
         "text": content_record.text,
         "chars": len(content_record.text),
         "note": content_record.note,
         "source": "page" if content_record.ok else "rss",
+        # 解析过 Google News 中转链接后，这里给的是发布方真实地址；前端「打开原文」与内嵌窗口都用它
+        "original_url": original_url,
+        "is_aggregator_link": original_url != article.url,
         # 抓不到正文时退回 RSS 摘要，并说明这不是全文
         "fallback_text": "" if content_record.ok else (article.raw_snippet or ""),
     }
