@@ -2877,3 +2877,36 @@ body {
     overflow: visible;
   }
 }
+
+/* 10. 模块级加载占位（v0.9）：详情页拆成五块并行加载，慢的那块只在自己位置转，不挡其他模块 */
+.module-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 2px;
+}
+
+.module-loading__label {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.module-loading__skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.module-loading .button {
+  align-self: flex-start;
+}
+
+/* 右侧「原文窗口」在地址解析完成前的占位：保持与内嵌面板一致的头/体结构，避免出现时高度跳变 */
+.embed-panel__frame-placeholder {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-5);
+  overflow-y: auto;
+}

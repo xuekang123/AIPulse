@@ -18,6 +18,7 @@ from app.api.routers import (
     digest_router,
     github_router,
     health_router,
+    news_detail_stage_router,
     news_router,
     settings_router,
 )
@@ -109,6 +110,9 @@ def create_app() -> FastAPI:
     api_router.include_router(health_router.router)
     api_router.include_router(catalog_router.router)
     api_router.include_router(news_router.router)
+    # 分阶段详情接口（overview / source / translation / content / insight）要在 news_router 之前匹配？
+    # 不需要：两者路径段数不同（3 段 vs 2 段），不存在抢占；顺序只影响 OpenAPI 展示
+    api_router.include_router(news_detail_stage_router.router)
     api_router.include_router(github_router.router)
     api_router.include_router(digest_router.router)
     api_router.include_router(settings_router.router)

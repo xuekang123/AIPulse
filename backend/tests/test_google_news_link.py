@@ -1,6 +1,8 @@
 """Google News 中转链接解析的单测：不发真实网络请求。"""
 
 import json
+import threading
+import time
 
 import httpx
 import pytest
@@ -57,7 +59,8 @@ def test_resolve_returns_publisher_url(monkeypatch):
     assert resolved == "https://finance.yahoo.com/news/anthropic-1.html"
 
 
-def test_resolve_failure_is_empty_and_cached(monkeypatch):
+def test_resolve_failure_is_cached_briefly(monkeypatch):
+    """失败只短缓存：同一次打开不要重复撞墙，但也不能把瞬时故障冻结几小时。"""
     calls: list[str] = []
 
     def boom(url):
@@ -67,7 +70,37 @@ def test_resolve_failure_is_empty_and_cached(monkeypatch):
     monkeypatch.setattr(link_tool, "_resolve_once", boom)
     url = "https://news.google.com/rss/articles/CBMifail?oc=5"
     assert link_tool.resolve_google_news_link(url) == ""
-    assert link_tool.resolve_google_news_link(url) == ""  # 命中缓存，不再重试
+    assert link_tool.resolve_google_news_link(url) == ""  # 命中失败缓存，不再重试
+    assert len(calls) == 1
+
+    # 失败 TTL 必须远小于成功 TTL，否则一次抖动会让这篇文章「永久解析不出来」
+    assert link_tool._FAILURE_TTL_SECONDS <= 300
+    assert link_tool._FAILURE_TTL_SECONDS < link_tool._CACHE_TTL_SECONDS
+
+
+def test_concurrent_resolve_hits_google_once(monkeypatch):
+    """详情页会并发请求「原文地址」与「正文」，同一链接只允许真正出网一次。"""
+    calls: list[str] = []
+
+    def slow(url):
+        calls.append(url)
+        time.sleep(0.2)
+        return "https://example.com/real-article"
+
+    monkeypatch.setattr(link_tool, "_resolve_once", slow)
+    url = "https://news.google.com/rss/articles/CBMidup?oc=5"
+    results: list[str] = []
+
+    def worker() -> None:
+        results.append(link_tool.resolve_google_news_link(url))
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert results == ["https://example.com/real-article"] * 4
     assert len(calls) == 1
 
 

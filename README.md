@@ -5,7 +5,7 @@
 - 前端：React 18 + Vite 6 + TypeScript + Recharts
 - 后端：Python + FastAPI + LangGraph（状态图编排）+ SQLite
 - 形态：单仓前后端分离，生产模式由 FastAPI 直接托管前端构建产物，一条命令起一个端口
-- 版本：v0.8（2026-12-25，Google News 中转链接解析成发布方原文，正文/译文不再空白；正文抽取限定在 `<article>`/`<main>` 内，导航菜单不再混进译文）
+- 版本：v0.9（2026-12-25，详情页改成分模块加载：标题摘要、原文地址、译文、正文、AI 解读各自独立请求，谁先好谁先上屏，不再等一个聚合接口算完）
 
 ![每日简报](docs/screenshots/dashboard-desktop.png)
 
@@ -223,7 +223,12 @@ cd ..\backend
 | GET | `/api/news` | 新闻列表：公司/分类/渠道/关键词筛选 + `limit(≤200)` / `offset` 显式翻页；不传 `lookback_hours` 时按渠道窗口过滤，且以**最新日报的生成时间**为窗口锚点（条数与日报严格一致，不会因为过了几十分钟就少一条）；响应带 `total / limit / offset / has_more` |
 | GET | `/api/news/defaults` | 列表页默认口径：`default_lookback_hours: 0`（跟随日报口径）、三个渠道窗口、默认页大小 |
 | GET | `/api/news/{id}` | 单条详情 |
-| GET | `/api/news/{id}/detail?refresh=true` | 站内详情页数据：中文标题/摘要译文（`source=llm\|machine\|none`）+ 正文抓取结果（`source=page\|rss`，抓不到时 `fallback_text` 回 RSS 摘要；`content` 带 `chunk_count/chunk_size/chunks`，全文按段切好）+ 首屏已译段落（`content_translation.chunks`）+ 深度解读（`insight.mode=llm\|rule`，模型模式给 `summary_zh/background_zh/key_points/why_it_matters/impact_zh/watch_items/entities`）+ 内嵌能力（`kind=web\|video\|podcast\|github`、`embed_url`、`can_embed`、`transcript_supported`）；`refresh=true` 绕过全部缓存并强制重算解读 |
+| GET | `/api/news/{id}/overview` | 详情页第 1 阶段（毫秒级、不出网）：标题、机构、分类、来源、时间、摘要、媒体类型；媒体判定用本地规则 `detect_media_offline()`，未知站点返回 `can_embed=null` |
+| GET | `/api/news/{id}/source?refresh=true` | 详情页第 2 阶段：解析发布方真实地址（Google News 中转链接换回原文站），带 `is_aggregator_link` / `resolve_failed` 与内嵌能力 |
+| GET | `/api/news/{id}/translation?refresh=true` | 详情页第 3 阶段：标题与摘要中译（`source=llm\|machine\|none`） |
+| GET | `/api/news/{id}/content?refresh=true` | 详情页第 4 阶段：正文抓取（`source=page\|rss`）、分块 `chunk_count/chunk_size/chunks`、首屏已译段落 |
+| GET | `/api/news/{id}/insight?refresh=true` | 详情页第 5 阶段：站内解读（`mode=llm\|rule`），依赖正文与中文摘要，故前端最后请求 |
+| GET | `/api/news/{id}/detail?refresh=true` | 聚合视图：内部复用上面五个阶段（同一套实现），供整体刷新、调试与命令行调用 |
 | POST | `/api/news/{id}/content-translations` | 正文按段续翻：body `{indices:[...]}`（一次 ≤4 段），已缓存的直接回、未缓存的现翻并落库，返回 `{chunk_size, chunk_count, items:[{chunk_index,text_zh,source,model}]}`；详情页滚动到底时自动调用 |
 | POST | `/api/news/translations` | 列表页批量补译：body `{ids:[...]}`，每轮最多新翻 8 条（4 线程），返回已就绪译文与 `pending`（剩余待翻条数），前端据此多轮增量补全 |
 | GET | `/api/github/repositories/{owner}/{name}` | 仓库详情（站内 `/github/:owner/:repo` 用）：从最新日报双榜里查，掉榜返回 404 |
@@ -360,4 +365,4 @@ cd ..\backend
 - 展开完整解读时，解读与下方分栏按比例共享高度（分栏保底 42% / 220px），两边都是内部滚动——即「展开」不等于「整页往下铺」，深读靠各自窗口滚。
 - 本仓库的窄屏截图是 500 CSS 宽实拍（Chrome 无头窗口下限）；320–390px 的布局由 CSS 保证，未逐机型实拍。
 
-扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)，v0.8 中转链接解析与正文抽取见 [docs/迭代-v0.8-中转链接解析与正文抽取.md](docs/迭代-v0.8-中转链接解析与正文抽取.md)。
+扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)，v0.8 中转链接解析与正文抽取见 [docs/迭代-v0.8-中转链接解析与正文抽取.md](docs/迭代-v0.8-中转链接解析与正文抽取.md)，v0.9 分模块加载见 [docs/迭代-v0.9-分模块加载.md](docs/迭代-v0.9-分模块加载.md)。

@@ -35,33 +35,34 @@ def sample_article():
 def test_detail_contract_without_llm(client, monkeypatch, sample_article):
     """无模型时：翻译可降级、解读必须标注 rule、音视频字段齐全。"""
     from app.api.routers import news_router
-    from app.services.news import news_detail_service
+    from app.services.news.stages import (
+        article_content_stage,
+        article_insight_stage,
+        article_translation_stage,
+    )
 
     monkeypatch.setattr(news_router, "resolve_article", lambda article_id: sample_article)
-    monkeypatch.setattr(
-        news_detail_service,
-        "translate_article",
-        lambda *args, **kwargs: TranslationRecord(
-            article_id=sample_article.id,
-            title_zh="OpenAI 发布新的推理模型，成本降低 30%",
-            summary_zh="OpenAI 表示新模型把推理成本降低 30%。",
-            source="machine",
-            model="mymemory",
-            note="机器翻译，仅供参考",
-            created_at="2026-12-25T00:00:00+00:00",
-        ),
+    # 阶段拆分后，翻译与正文各自在 stages/ 里调用；补丁打在真正被调用的模块上
+    fake_translation = lambda *args, **kwargs: TranslationRecord(  # noqa: E731
+        article_id=sample_article.id,
+        title_zh="OpenAI 发布新的推理模型，成本降低 30%",
+        summary_zh="OpenAI 表示新模型把推理成本降低 30%。",
+        source="machine",
+        model="mymemory",
+        note="机器翻译，仅供参考",
+        created_at="2026-12-25T00:00:00+00:00",
     )
-    monkeypatch.setattr(
-        news_detail_service,
-        "fetch_content",
-        lambda *args, **kwargs: ContentRecord(
-            article_id=sample_article.id,
-            ok=False,
-            text="",
-            note="站点返回 HTTP 403，正文抓取失败",
-            fetched_at="2026-12-25T00:00:00+00:00",
-        ),
+    fake_content = lambda *args, **kwargs: ContentRecord(  # noqa: E731
+        article_id=sample_article.id,
+        ok=False,
+        text="",
+        note="站点返回 HTTP 403，正文抓取失败",
+        fetched_at="2026-12-25T00:00:00+00:00",
     )
+    for module in (article_translation_stage, article_insight_stage):
+        monkeypatch.setattr(module, "translate_article", fake_translation)
+    for module in (article_content_stage, article_insight_stage):
+        monkeypatch.setattr(module, "fetch_content", fake_content)
 
     response = client.get(f"/api/news/{sample_article.id}/detail")
     assert response.status_code == 200

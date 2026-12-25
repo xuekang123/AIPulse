@@ -107,6 +107,29 @@ export interface NewsDetailPageData {
   generated_at: string;
 }
 
+/* ---- 分阶段加载（v0.9）：一个页面拆成五块，谁先好谁先渲染 ---- */
+
+/** 阶段一：文章身份信息 + 媒体类型（后端不出网，几十毫秒） */
+export interface ArticleOverview {
+  article: NewsArticle;
+  media: ArticleMedia;
+}
+
+/** 阶段二：原文真实地址（聚合器中转链接会被解析成发布方页面） */
+export interface ArticleSource {
+  url: string;
+  is_aggregator_link: boolean;
+  /** true = 认得出是聚合器中转链接，但这次没解析成功，只能去外站看 */
+  resolve_failed: boolean;
+  media: ArticleMedia;
+}
+
+/** 阶段四：正文抽取结果 + 首屏已译分块 */
+export interface ArticleContentStage {
+  content: ArticleContent;
+  content_translation: ContentTranslation;
+}
+
 /** 列表页批量补译：一次只回一部分，pending 表示还需要再请求几轮 */
 export interface ArticleTranslationItem extends ArticleTranslation {
   article_id: string;

@@ -2,9 +2,7 @@
 backend/.venv/
 __pycache__/
 *.py[cod]
-backend/var/*.sqlite3
-backend/var/*.log
-backend/var/*.err
+backend/var/
 # 界面保存的模型配置（含加密后的 key），不入库
 backend/var/llm_settings.json
 backend/.env

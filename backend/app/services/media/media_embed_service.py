@@ -139,3 +139,26 @@ def detect_media(url: str) -> MediaInfo:
             note=f"{host} 通过 X-Frame-Options 或 CSP frame-ancestors 拒绝了第三方内嵌",
         )
     return MediaInfo(kind="web", provider=host, embed_url=url, can_embed=verdict, note="")
+
+
+def detect_media_offline(url: str) -> MediaInfo:
+    """只按 URL 判断媒体类型，**不出网**。
+
+    为什么需要它：`detect_media` 遇到未知站点会探一次响应头（1~5 秒），
+    详情页首屏只是要显示「这是网页 / 视频 / GitHub」，不能为了一句说明卡住标题。
+    首屏用这个版本（can_embed=None 表示未知，前端先试内嵌再降级），
+    后续 source 阶段再用 `detect_media` 拿到探测结论替换。
+    """
+    offline = detect_media
+    host = _host(url)
+    # 已知平台（YouTube / B 站 / Spotify / Apple / 小宇宙 / GitHub）都是纯本地规则，直接复用
+    if (
+        host in _YOUTUBE_HOSTS
+        or host in _BILIBILI_HOSTS
+        or host in _SPOTIFY_HOSTS
+        or host in _APPLE_PODCAST_HOSTS
+        or host in _XIAOYUZHOU_HOSTS
+        or host in _GITHUB_HOSTS
+    ):
+        return offline(url)
+    return MediaInfo(kind="web", provider=host, embed_url=url, can_embed=None, note="")

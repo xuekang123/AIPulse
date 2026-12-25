@@ -13,6 +13,7 @@ POST `/_/DotsSplashUi/data/batchexecute`（RPC：Fbv4je）就能换回真实 URL
 """
 
 import re
+import threading
 import time
 from urllib.parse import urlparse
 
@@ -26,6 +27,8 @@ logger = get_logger(__name__)
 _GOOGLE_NEWS_HOSTS = {"news.google.com", "news.google.com.hk"}
 _BATCHEXECUTE_URL = "https://news.google.com/_/DotsSplashUi/data/batchexecute"
 _CACHE_TTL_SECONDS = 6 * 60 * 60
+# 失败只记 60 秒：Google 偶发 400 / 网络抖动不该让同一篇文章「永久解析不出来」
+_FAILURE_TTL_SECONDS = 60
 _UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
@@ -114,22 +117,52 @@ def _resolve_once(url: str) -> str:
     return ""
 
 
+#: 同一链接的单飞锁：详情页会并发请求「原文地址」和「正文」两个阶段，
+#: 两个阶段都要解析同一条链接，不加锁就会同时打两次 batchexecute（其中一次常被拒成 400）
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _lock_for(url: str) -> threading.Lock:
+    with _locks_guard:
+        lock = _locks.get(url)
+        if lock is None:
+            lock = threading.Lock()
+            _locks[url] = lock
+        return lock
+
+
 def resolve_google_news_link(url: str, use_cache: bool = True) -> str:
-    """返回发布方真实 URL；不是 Google News 链接或解析失败时返回空串。"""
+    """返回发布方真实 URL；不是 Google News 链接或解析失败时返回空串。
+
+    缓存策略刻意不对称：**成功**缓存 6 小时（链接到文章的映射是稳定的），
+    **失败**只缓存 60 秒——Google 偶发 400、代理抖动都是瞬时的，
+    若把失败也存 6 小时，这篇文章就「永久解析不出来」，用户只能重启服务。
+    """
     if not is_google_news_link(url):
         return ""
-    now = time.time()
+
     if use_cache:
         cached = _cache.get(url)
-        if cached and cached[0] > now:
+        if cached and cached[0] > time.time():
             return cached[1]
-    try:
-        resolved = _resolve_once(url)
-    except Exception as error:  # noqa: BLE001 - 解析失败只降级，不影响详情页
-        logger.info("google news resolve failed: %s (%s)", url[:80], type(error).__name__)
-        resolved = ""
-    _cache[url] = (now + _CACHE_TTL_SECONDS, resolved)
-    return resolved
+
+    with _lock_for(url):
+        # 等锁期间别的线程可能已经解析好：再查一次缓存，避免重复出网
+        if use_cache:
+            cached = _cache.get(url)
+            if cached and cached[0] > time.time():
+                return cached[1]
+
+        try:
+            resolved = _resolve_once(url)
+        except Exception as error:  # noqa: BLE001 - 解析失败只降级，不影响详情页
+            logger.info("google news resolve failed: %s (%s)", url[:80], type(error).__name__)
+            resolved = ""
+
+        ttl = _CACHE_TTL_SECONDS if resolved else _FAILURE_TTL_SECONDS
+        _cache[url] = (time.time() + ttl, resolved)
+        return resolved
 
 
 def clear_resolve_cache() -> None:

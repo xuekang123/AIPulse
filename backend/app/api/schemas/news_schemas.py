@@ -147,6 +147,33 @@ class NewsDetailOut(BaseModel):
     generated_at: datetime
 
 
+# ---- 分阶段加载（v0.9）：前端按模块并发取，谁先好谁先上屏 ----
+
+
+class NewsOverviewOut(BaseModel):
+    """阶段一：身份信息 + 内嵌能力，只读本地数据，通常几十毫秒返回。"""
+
+    article: NewsArticleOut
+    media: MediaOut = Field(default_factory=MediaOut)
+
+
+class ArticleSourceOut(BaseModel):
+    """阶段二：原文真实地址（聚合器中转链接会被解析成发布方页面）。"""
+
+    url: str = ""
+    is_aggregator_link: bool = False
+    # true = 认得出是聚合器中转链接，但这次没解析成功，前端需说明「只能去外站看」
+    resolve_failed: bool = False
+    media: MediaOut = Field(default_factory=MediaOut)
+
+
+class ArticleContentStageOut(BaseModel):
+    """阶段四：正文抽取 + 分块 + 首屏两块译文。"""
+
+    content: ContentOut = Field(default_factory=ContentOut)
+    content_translation: ContentTranslationOut = Field(default_factory=ContentTranslationOut)
+
+
 class NewsTranslationBatchIn(BaseModel):
     """列表页批量补译请求：一次最多 40 条 id（后端每轮只新翻 6 条，避免拖慢首屏）。"""
 
