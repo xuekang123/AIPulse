@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # -- 基础信息 --
     app_name: str = "AI Pulse Agent"
-    app_version: str = "0.9.0"
+    app_version: str = "0.10.0"
     api_prefix: str = "/api"
     cors_allow_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

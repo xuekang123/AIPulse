@@ -2910,3 +2910,805 @@ body {
   padding: var(--space-5);
   overflow-y: auto;
 }
+
+
+/* 11) 仓库详情页（v0.10）---------------------------------------------------
+   这一页要在一屏内回答「这项目做了什么、用了什么技术、社区在关心什么」：
+   顶部概览常驻，左栏（解读 / 技术栈 / Issue）自身滚动，右栏 README 卡内滚动。
+   页面本身不滚动，与文章详情页保持同一套滚动策略。 */
+
+.repo-page {
+  overflow: hidden;
+  gap: var(--space-4);
+}
+
+/* 11.1 概览头卡 ---------------------------------------------------------- */
+.repo-overview {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.repo-overview__head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.repo-overview__avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+
+.repo-overview__avatar--letter {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--badge-accent-fg);
+}
+
+.repo-overview__identity {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.repo-overview__badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.repo-overview__name {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.repo-overview__owner {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.repo-overview__desc {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  max-width: 960px;
+}
+
+.repo-overview__topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.repo-overview__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.repo-overview__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.repo-overview__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--tint-1);
+}
+
+.repo-overview__metric-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.repo-overview__metric-value {
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.repo-overview__metric-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.repo-overview__note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* 11.2 两栏骨架 ---------------------------------------------------------- */
+.repo-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: var(--space-4);
+  overflow: hidden;
+}
+
+.repo-layout__left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.repo-layout__right {
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+/* 11.3 AI 解读：默认折叠 190px + 渐隐 + 箭头，展开后左栏滚动 */
+.repo-insight {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+}
+
+.repo-insight__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.repo-insight__title {
+  font-size: 17px;
+  font-weight: 680;
+}
+
+.repo-insight__subtitle {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.repo-insight__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.repo-insight__body {
+  position: relative;
+}
+
+.repo-insight--collapsed .repo-insight__body {
+  max-height: 190px;
+  overflow: hidden;
+}
+
+.repo-insight__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 84px;
+  background: linear-gradient(180deg, transparent, var(--surface) 76%);
+  pointer-events: none;
+}
+
+.repo-insight__lead {
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+
+.repo-insight__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.repo-insight__section {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--tint-1);
+}
+
+.repo-insight__section--accent {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.repo-insight__section-title {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.repo-insight__text {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+
+.repo-insight__text--muted {
+  margin-top: var(--space-3);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.repo-insight__list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 16px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  list-style: disc;
+}
+
+.repo-insight__list--ordered {
+  list-style: decimal;
+}
+
+.repo-insight__list--warn li::marker {
+  color: var(--warn);
+}
+
+.repo-insight__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-3);
+}
+
+.repo-insight__note {
+  margin-top: var(--space-3);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--warn);
+}
+
+.repo-insight__toggle {
+  align-self: center;
+  margin-top: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--badge-accent-fg);
+  font-size: 12.5px;
+}
+
+.repo-insight__toggle:hover {
+  border-color: var(--accent-border-strong);
+  color: var(--text-primary);
+}
+
+.repo-insight__toggle-arrow {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.repo-insight--placeholder {
+  min-height: 132px;
+}
+
+/* 11.4 技术栈 ------------------------------------------------------------ */
+.repo-stack {
+  flex: 0 0 auto;
+}
+
+.repo-stack__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.repo-stack__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.repo-stack__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2);
+}
+
+.repo-stack__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--tint-1);
+}
+
+.repo-stack__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.repo-stack__role {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.repo-stack__empty {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.repo-stack__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-3);
+}
+
+/* 11.5 README 卡：头部与大纲固定，正文卡内滚动 ---------------------------- */
+.repo-readme {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.repo-readme__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.repo-readme__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.repo-readme__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.repo-readme__meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.repo-readme__actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.repo-readme__outline {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 8px var(--space-5);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.repo-readme__outline-item {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--tint-1);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-readme__outline-item:hover {
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+
+.repo-readme__outline-item--h1 {
+  border-color: var(--accent-border);
+  color: var(--badge-accent-fg);
+}
+
+.repo-readme__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  scroll-behavior: smooth;
+}
+
+.repo-readme__empty {
+  padding: var(--space-4) 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.repo-readme__note {
+  flex: 0 0 auto;
+  padding: 8px var(--space-5);
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.repo-readme--placeholder {
+  padding: var(--space-5);
+  overflow: visible;
+}
+
+/* 11.6 Markdown 正文（README 渲染）-------------------------------------- */
+.markdown-body {
+  font-size: 13.5px;
+  line-height: 1.78;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  margin: 1.4em 0 0.55em;
+  color: var(--text-primary);
+  line-height: 1.35;
+  scroll-margin-top: 12px;
+}
+
+.markdown-body h1 {
+  font-size: 20px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-body h2 {
+  font-size: 16.5px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-body h3 {
+  font-size: 14.5px;
+}
+
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body blockquote,
+.markdown-body table,
+.markdown-body pre {
+  margin: 0.75em 0;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.4em;
+  list-style: disc;
+}
+
+.markdown-body ol {
+  list-style: decimal;
+}
+
+.markdown-body li {
+  margin: 0.25em 0;
+}
+
+.markdown-body a {
+  color: var(--badge-accent-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-body strong {
+  color: var(--text-primary);
+}
+
+.markdown-body code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--tint-3);
+  color: var(--text-primary);
+}
+
+.markdown-body pre {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow-x: auto;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+.markdown-body blockquote {
+  padding: 6px 14px;
+  border-left: 3px solid var(--accent-border);
+  background: var(--tint-1);
+  color: var(--text-muted);
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.markdown-body th {
+  background: var(--tint-1);
+  color: var(--text-primary);
+}
+
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  /* 徽章类小图不撑行高，也不占满整行 */
+  display: inline-block;
+}
+
+.markdown-body hr {
+  margin: 1.5em 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* 11.7 热门 Issue -------------------------------------------------------- */
+.repo-issues {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-height: 180px;
+}
+
+.repo-issues__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.repo-issues__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.repo-issues__meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.repo-issues__actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.repo-issues__focus {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.repo-issues__focus-title {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--badge-accent-fg);
+}
+
+.repo-issues__focus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.repo-issues__focus-topic {
+  display: block;
+  color: var(--text-primary);
+  font-weight: 550;
+}
+
+.repo-issues__focus-why {
+  color: var(--text-secondary);
+}
+
+.repo-issues__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.repo-issues__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.repo-issues__item {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--tint-1);
+}
+
+.repo-issues__link {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.repo-issues__link:hover .repo-issues__name {
+  color: var(--badge-accent-fg);
+  text-decoration: underline;
+}
+
+.repo-issues__number {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.repo-issues__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.repo-issues__stat {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.repo-issues__empty {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.repo-issues__note {
+  margin-top: var(--space-3);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--warn);
+}
+
+/* 11.8 窄屏：两栏退化成上下单列，恢复整页滚动 --------------------------- */
+@media (max-width: 1200px) {
+  .repo-page {
+    overflow-y: auto;
+  }
+
+  .repo-layout {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .repo-layout__left,
+  .repo-layout__right {
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .repo-readme {
+    min-height: 420px;
+  }
+
+  .repo-insight--collapsed .repo-insight__body {
+    max-height: 240px;
+  }
+}
+
+@media (max-width: 720px) {
+  .repo-overview__head {
+    flex-direction: column;
+  }
+
+  .repo-overview__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .repo-insight__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .repo-readme__scroll {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+}

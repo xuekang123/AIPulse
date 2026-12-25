@@ -5,7 +5,8 @@
 - 前端：React 18 + Vite 6 + TypeScript + Recharts
 - 后端：Python + FastAPI + LangGraph（状态图编排）+ SQLite
 - 形态：单仓前后端分离，生产模式由 FastAPI 直接托管前端构建产物，一条命令起一个端口
-- 版本：v0.9（2026-12-25，详情页改成分模块加载：标题摘要、原文地址、译文、正文、AI 解读各自独立请求，谁先好谁先上屏，不再等一个聚合接口算完）
+- 版本：v0.10（2026-12-25，GitHub 仓库有独立详情页：README 用 Markdown 渲染、AI 解读「做了什么 / 用了什么技术 / 影响谁」、热门 Issue 中文注解，四块分阶段加载；不再复用资讯详情页）
+- 上一版：v0.9（文章详情页分模块加载：标题摘要、原文地址、译文、正文、AI 解读各自独立请求，谁先好谁先上屏）
 
 ![每日简报](docs/screenshots/dashboard-desktop.png)
 
@@ -20,6 +21,7 @@
 | 有没有一手访谈、内部人视角？ | AI 动态 → 人物访谈 | Latent Space、Lex Fridman、No Priors、Interconnects、Simon Willison，配合 HN 人物检索 |
 | GitHub 今天什么涨得最猛？ | GitHub 热榜 → 今日涨星榜 | github.com/trending + star 快照差值 + Search API |
 | 这周哪个项目最火？ | GitHub 热榜 → 本周涨星榜 | 同上，周口径 |
+| 这个项目到底做了什么、用了什么技术、社区在抱怨什么？ | 点仓库 → 独立仓库详情页 | README 原文（`raw.githubusercontent.com`）+ GitHub 元信息 API + Issue 列表 + 模型解读 |
 | 今天的数据可信吗？摘要是不是真 AI 摘要？ | 数据源状态 | 每个通道的抓取结果、耗时、失败原因；LLM provider 真实探测结果；四组口径说明 |
 
 ---
@@ -95,6 +97,11 @@ ai-pulse/
 │  │  ├─ test_article_identity.py       # 站内链接不 404：旧 id/URL 都能回到当前那条
 │  │  ├─ test_digest_narrative.py       # 日报要点标题先过翻译链路、失败退原文
 │  │  ├─ test_content_chunk_service.py  # 正文切段不丢字/短段落合并/滚动翻译缓存与失效
+│  │  ├─ test_news_detail_stages.py     # 文章详情五阶段：各自可调、首屏不碰网络、未知 id 404
+│  │  ├─ test_google_news_link.py       # Google News 中转链接解析回原文站
+│  │  ├─ test_egress_proxy.py           # 出口选择优先级：显式代理 → 系统代理 → 直连
+│  │  ├─ test_frame_policy_probe.py     # 站点是否允许 iframe：响应头判定与缓存
+│  │  ├─ test_github_repo_detail.py     # 仓库详情四阶段：配额/无 README/限流/无模型 全部降级不报错
 │  │  └─ test_settings_llm.py           # 模型配置：只回掩码、清除密钥、字段回落
 │  └─ app/
 │     ├─ main.py                        # create_app() 工厂 + SPA 静态托管 + HEAD 路由 + JSON 404
@@ -102,13 +109,17 @@ ai-pulse/
 │     ├─ domain/
 │     │  ├─ enums/                      # 公司 / 分类 / 渠道类型 / 榜单周期 枚举
 │     │  ├─ models/                     # 新闻、仓库、日报、榜单快照 领域模型
-│     │  └─ registry/                   # 公司目录、分类目录（含关键词与颜色）、数据源目录
-│     ├─ repositories/                  # SQLite 建表与各表读写；article_enrichment_repository 管正文/译文/分块译文/解读缓存
-│     ├─ tools/                         # 单个外部能力：RSS 读取、Anthropic 页面解析、HN 检索、
-│     │                                 # GitHub Trending 解析、GitHub Search、LLM 调用、Google News 探测
+│     │  └─ registry/                   # 公司目录、分类目录（含关键词与颜色）、数据源目录、
+│     │                                 # repo_tech_catalog 技术名词典（识别 README 里的技术栈）
+│     ├─ repositories/                  # SQLite 建表与各表读写；article_enrichment_repository 管正文/译文/分块译文/解读缓存，
+│     │                                 # github_repo_cache_repository 管仓库页四块的分级缓存
+│     ├─ tools/                         # 单个外部能力：RSS 读取、Anthropic 页面解析、HN 检索、GitHub Trending 解析、
+│     │                                 # GitHub Search、github_repo_api_tool（README raw 通道 / 仓库元信息 / Issue）、LLM 调用
 │     ├─ services/
 │     │  ├─ news/                       # 多通道抓取聚合、分类打分、摘要生成、公司档案派生、详情组装与 id 解析
-│     │  ├─ github/                     # 榜单抓取 + star 快照增量计算 + 当日榜单快照冻结
+│     │  ├─ github/                     # 榜单抓取 + star 快照增量 + 当日榜单冻结；
+│     │  │                              # github_repo_lookup_service（在最新日报双榜里定位仓库）；
+│     │  │                              # stages/ 下四块独立阶段：repo_overview / repo_readme / repo_issues / repo_insight
 │     │  ├─ digest/                     # 日报拼装、叙述生成、刷新任务管理（单飞）
 │     │  ├─ content/                    # 正文抽取（段落清洗，最多 20000 字符）
 │     │  ├─ translation/                # 长文翻译、语言判定、正文分块与按需续翻（content_chunk_service）
@@ -127,15 +138,18 @@ ai-pulse/
 └─ frontend/
    └─ src/
       ├─ api/                          # httpClient + 每个后端资源一个文件
-      ├─ hooks/                        # useAsyncResource 打底；useNewsFeed 负责分页，useDailyDigest 负责轮询
+      ├─ hooks/                        # useAsyncResource 打底；useNewsFeed 负责分页，useDailyDigest 负责轮询，
+      │                                # useArticleStages / useRepoDetailStages 负责详情页的分阶段并发
       ├─ context/CatalogContext.tsx    # 公司/分类/渠道目录，全局只拉一次
       ├─ components/
       │  ├─ layout/                    # 侧栏导航、顶栏
-      │  ├─ common/                    # 指标卡、徽章、状态点、空态、错误态、骨架屏、下拉菜单
+      │  ├─ common/                    # 指标卡、徽章、状态点、空态、错误态、骨架屏、下拉菜单、
+      │  │                             # MarkdownView（react-markdown + GFM + HTML 白名单 + 相对地址补齐）
       │  ├─ digest/                    # 头条卡、指标组、LangGraph 轨迹时间线、渠道健康
       │  ├─ news/                      # 新闻卡（双轨摘要）、紧凑行、列表、筛选栏
-      │  ├─ github/                    # 周期切换、榜单表格、涨星图、语言分布
-      │  ├─ detail/                    # 站内详情页：AI 解读大板块、左解析、正文分段滚动翻译、右原站窗口
+      │  ├─ github/                    # 周期切换、榜单表格、涨星图、语言分布；
+      │  │  └─ detail/                 # 仓库详情页五张卡：概览 / AI 解读（折叠）/ 技术栈 / README / 热门 Issue
+      │  ├─ detail/                    # 站内资讯详情页：AI 解读大板块、左解析、正文分段滚动翻译、右原站窗口
       │  ├─ settings/                  # 模型配置弹窗（密钥只走内存，不回显）
       │  └─ charts/                    # 分类环形图、公司声量条形图
       ├─ context/                      # CatalogContext 目录（只拉一次）、ThemeContext 明暗与主题色
@@ -167,7 +181,7 @@ npm run build               # 产出 dist，供后端托管
 
 # 3) 跑测试（不起端口，直接 TestClient）
 cd ..\backend
-.\.venv\Scripts\python.exe -m pytest tests     # 当前 27 passed
+.\.venv\Scripts\python.exe -m pytest tests     # 当前 81 passed
 
 # 4) 起服务（单端口 8000，同时提供 API 与页面）
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -231,7 +245,11 @@ cd ..\backend
 | GET | `/api/news/{id}/detail?refresh=true` | 聚合视图：内部复用上面五个阶段（同一套实现），供整体刷新、调试与命令行调用 |
 | POST | `/api/news/{id}/content-translations` | 正文按段续翻：body `{indices:[...]}`（一次 ≤4 段），已缓存的直接回、未缓存的现翻并落库，返回 `{chunk_size, chunk_count, items:[{chunk_index,text_zh,source,model}]}`；详情页滚动到底时自动调用 |
 | POST | `/api/news/translations` | 列表页批量补译：body `{ids:[...]}`，每轮最多新翻 8 条（4 线程），返回已就绪译文与 `pending`（剩余待翻条数），前端据此多轮增量补全 |
-| GET | `/api/github/repositories/{owner}/{name}` | 仓库详情（站内 `/github/:owner/:repo` 用）：从最新日报双榜里查，掉榜返回 404 |
+| GET | `/api/github/repositories/{owner}/{repo}/overview` | **仓库详情第 1 阶段（毫秒级）**：榜单事实（今日/本周涨星、名次、抓取时间）+ 可选 GitHub 元信息（Issue 数、License、创建时间、头像、话题）。配额用尽时退回榜单字段，`profile_source=leaderboard` 并在 `profile_note` 写明怎么补 |
+| GET | `/api/github/repositories/{owner}/{repo}/readme?refresh=true` | 第 2 阶段：README 原文（走 `raw.githubusercontent.com`，**不消耗 API 配额**）+ 章节大纲（h1~h3，已剥 Markdown 链接语法）+ 字符数/截断说明 |
+| GET | `/api/github/repositories/{owner}/{repo}/issues?refresh=true` | 第 3 阶段：按评论数排序的 open Issue（已排除 PR），返回 `state=ok\|empty\|quota\|failed`；`quota` 带恢复时间与配 token 的办法 |
+| GET | `/api/github/repositories/{owner}/{repo}/insight?refresh=true` | 第 4 阶段：AI 项目解读（一句话定位、做了什么、解决什么、技术栈、架构、影响范围、适合谁、上手步骤、风险、成熟度、热门 Issue 注解），`mode=llm\|rule`，`rule` 时 `note` 明说「不是 AI 解读」 |
+| GET | `/api/github/repositories/{owner}/{repo}` | 兼容端点：仓库基础信息（榜单定位 + 元信息），保留给命令行与旧前端 |
 | GET | `/api/github/leaderboard?period=daily\|weekly&refresh=true` | 榜单，含总星、周期涨星、日均、真实 `captured_at`；默认复用当日冻结快照 |
 | GET | `/api/digest/latest` | 最新日报：头条、要点、指标、渠道健康、LangGraph 轨迹、`summary_mode`、三个窗口 |
 | GET | `/api/digest/dates` | 可用日报日期列表（前端历史切换用） |
@@ -307,9 +325,13 @@ cd ..\backend
 | --- | --- |
 | ![文章详情 浅色](docs/screenshots/article-detail-collapsed-light-1440.png) | ![窄屏详情](docs/screenshots/article-detail-narrow-760.png) |
 
-| 内嵌被拒：模块收缩成说明卡 | 仓库详情 |
-| --- | --- |
-| ![内嵌降级](docs/screenshots/repo-detail-compact-1440.png) | ![仓库详情](docs/screenshots/repo-detail-dark-1440.png) |
+仓库详情（v0.10，独立页面，不再复用资讯详情页）：首屏 1440×900 与整页 1440×1600。
+
+| 仓库详情·首屏 |
+| --- |
+| ![仓库详情](docs/screenshots/repo-detail-1440.png) |
+
+![仓库详情整页](docs/screenshots/repo-detail-tall-1440.png)
 
 数据源状态与模型配置弹窗：
 
@@ -330,6 +352,15 @@ cd ..\backend
 3. **右上：原站窗口**：YouTube/B 站/Spotify 直接嵌播放器，与左栏等高、内部滚动；禁止 iframe 的站点**不再留一整屏空白**，而是收缩成一张说明卡（原因 + 「在新标签页打开原文」+ 原始链接），并保留「再试一次内嵌」。
 
 窄屏（≤1024）自动改为上下堆叠 + 整页滚动，详见 `docs/迭代-v0.6-模块内滚动与折叠解读.md`。
+
+**GitHub 仓库详情页（v0.10）**：仓库链接不再进资讯详情页，改走 `/github/:owner/:repo`，四块各自请求、各自出骨架：
+
+1. **概览卡**：头像、语言、License、今日/本周涨星与名次（来自日报冻结的双榜）、总星/Fork/Open Issue/最近推送/创建时间，外加「榜单口径」一行说明数据是哪天的；GitHub 元信息取不到时退回榜单字段并写明原因。
+2. **AI 项目解读**（折叠 190px + 渐隐 + 展开）：一句话定位、它做了什么、解决了什么问题、架构、影响范围、适合谁、上手步骤、风险、成熟度徽标。技术栈只列语言/框架/库/运行时/数据库/基础设施，README 的特性名与规则条数不算技术栈。
+3. **README 卡片内滚动**：`react-markdown` + GFM + HTML 白名单渲染（徽章、`<picture>`、`<details>` 都能正常显示），相对图片/链接自动补成 `raw.githubusercontent.com` 与 `github.com/.../blob/HEAD`；顶部横滑章节 chips 一键跳到对应标题；README 取自 raw 通道，**不占 GitHub API 配额**。
+4. **热门 Issue**：按评论数排序的 8 条 open Issue（排除 PR），先给「AI 看社区关注点」中文注解，再列原始条目；被限流时显示 `state=quota` 与恢复时间，而不是空白或报错。
+
+页面结构同资讯详情页：外壳锁一屏，左右两栏各自滚；≤1200px 回落单列。
 
 **滚动模型**：外壳锁定一屏（`100dvh`），页面本身永不滚动，滚动只发生在内容区（`.page`）；详情页再细到左右两栏各自滚。这样内容再多，页头、侧栏与解读也不会被滚走。
 
@@ -363,6 +394,8 @@ cd ..\backend
 - 滚动翻译按需出网：每批最多 4 段，同一段译过就落库（按 `text_hash` 校验），原文改动后旧译文自动失效重翻；网络或模型失败时该段显示「尚未翻译」+ 原文，不阻塞其余段落。
 - 滚动容器是「模块」不是「窗口」：外壳锁定一屏，`.page` 是唯一的外层滚动区，详情页的译文卡与原站窗口各自滚。用脚本直接改窗口 `scrollY` 不会触发续翻，需要滚动对应容器（`[data-scroll-root]`）。
 - 展开完整解读时，解读与下方分栏按比例共享高度（分栏保底 42% / 220px），两边都是内部滚动——即「展开」不等于「整页往下铺」，深读靠各自窗口滚。
+- **GitHub API 未配 token 时只有 60 次/小时**：仓库页的 Issue 数与最近推送、热门 Issue、榜单补全都走 `api.github.com`，正常浏览十几页就会打满。打满后页面不报错：概览退回榜单字段（`profile_source=leaderboard`）、Issue 卡显示 `quota` 态与恢复时间。配 `AI_PULSE_GITHUB_TOKEN` 后提到 5000 次/小时。README 走 `raw.githubusercontent.com`，不占这个配额。
+- **仓库详情只在最新日报的双榜范围内可查**：掉出榜单的老仓库访问 `/github/:owner/:repo` 会 404，并提示「可能已掉出榜单」，不做全站任意仓库查询（那会绕过榜单口径，也更容易被 API 限流）。
 - 本仓库的窄屏截图是 500 CSS 宽实拍（Chrome 无头窗口下限）；320–390px 的布局由 CSS 保证，未逐机型实拍。
 
-扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)，v0.8 中转链接解析与正文抽取见 [docs/迭代-v0.8-中转链接解析与正文抽取.md](docs/迭代-v0.8-中转链接解析与正文抽取.md)，v0.9 分模块加载见 [docs/迭代-v0.9-分模块加载.md](docs/迭代-v0.9-分模块加载.md)。
+扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)，v0.8 中转链接解析与正文抽取见 [docs/迭代-v0.8-中转链接解析与正文抽取.md](docs/迭代-v0.8-中转链接解析与正文抽取.md)，v0.9 分模块加载见 [docs/迭代-v0.9-分模块加载.md](docs/迭代-v0.9-分模块加载.md)，v0.10 仓库详情页见 [docs/迭代-v0.10-仓库详情页.md](docs/迭代-v0.10-仓库详情页.md)。

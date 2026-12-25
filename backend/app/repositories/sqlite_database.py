@@ -113,6 +113,17 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         PRIMARY KEY (article_id, chunk_index)
     )
     """,
+    # v0.10 仓库详情页：README / 元信息 / 热门 Issue / 项目解读各存一份，
+    # 避免每开一次页面都打 GitHub（未配 token 每小时只有 60 次）或重复调模型
+    """
+    CREATE TABLE IF NOT EXISTS github_repo_cache (
+        full_name   TEXT NOT NULL,
+        kind        TEXT NOT NULL,
+        payload     TEXT NOT NULL,
+        fetched_at  TEXT NOT NULL,
+        PRIMARY KEY (full_name, kind)
+    )
+    """,
 )
 
 # 老库补列：(表名, 列名, 列定义)

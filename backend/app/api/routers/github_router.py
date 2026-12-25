@@ -28,19 +28,19 @@ def read_leaderboard(
     return to_leaderboard_out(period, source[:limit])
 
 
-@router.get("/repositories/{full_name:path}", response_model=GithubRepositoryOut)
-def read_repository(full_name: str) -> GithubRepositoryOut:
-    """仓库详情：给站内 /repo/:owner/:name 页面用，优先日榜、其次周榜。
+@router.get("/repositories/{owner}/{repo}", response_model=GithubRepositoryOut)
+def read_repository(owner: str, repo: str) -> GithubRepositoryOut:
+    """榜单里的一行（兼容老链接）：完整仓库分析页见 /github/repositories/{owner}/{repo}/overview。
 
-    仓库链接也不再直跳 GitHub —— 站内详情页左侧给涨星/语言/描述，右侧内嵌仓库页面，
-    GitHub 禁止 iframe 时降级为「在浏览器打开」按钮。
+    这里刻意只匹配两段路径：早前用 `{full_name:path}` 会把 `/overview`、`/readme` 也吞进
+    full_name，导致仓库分析页的四个阶段接口 404。
     """
     digest = load_latest_digest()
     if digest is None:
         raise HTTPException(status_code=404, detail="还没有日报数据，请先调用 POST /api/digest/refresh")
-    target = full_name.strip().lower()
+    target = f"{owner}/{repo}".strip().lower()
     for candidates in (digest.github_daily, digest.github_weekly):
         for repository in candidates:
             if repository.full_name.lower() == target:
                 return to_github_repository_out(repository)
-    raise HTTPException(status_code=404, detail=f"当前榜单里没有 {full_name}，可能是它已掉出榜单")
+    raise HTTPException(status_code=404, detail=f"当前榜单里没有 {owner}/{repo}，可能是它已掉出榜单")

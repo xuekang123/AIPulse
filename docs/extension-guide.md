@@ -216,6 +216,20 @@ v0.4 之后「外链」不再是 `<a target="_blank">`，而是一律走站内�
 
 另外别忘了在 `components/layout/SidebarNav.tsx` 的 `SECTION_ALIASES` 里给新路由挂上高亮分组，否则从详情页返回时左侧导航会「什么都不亮」。
 
+> v0.10 的仓库详情页是「分阶段版」的样板：它不返回聚合结构，而是 `overview → readme/issues → insight` 四段各自成接口（`api/routers/github_repo_detail_router.py`），前端用 `hooks/useRepoDetailStages.ts` 并发拉取、每块独立骨架。新增一个「内容多、来源杂」的详情页时照这个结构抄——先出毫秒级的那块，慢的各自后到，任何一块失败都只降级自己。
+
+### 8.1.1 新增一块仓库页信息（v0.10）
+
+想给仓库详情页加模块（比如 Release、贡献者、依赖风险），按三处改：
+
+| 步骤 | 落点 |
+| --- | --- |
+| ① 取数 | `backend/app/tools/github_repo_api_tool.py` 加一个函数，限流时抛 `GithubQuotaExceeded`、404 抛 `FileNotFoundError` |
+| ② 阶段 | `backend/app/services/github/stages/` 新建 `repo_<模块>_stage.py`，用 `github_repo_cache_repository` 落缓存并自己定 TTL |
+| ③ 前端 | 在 `useRepoDetailStages.ts` 里并入并发组，新建 `components/github/detail/Repo<模块>Card.tsx`，在 `RepositoryDetailPage` 里占一栏 |
+
+注意两件事：**能走 raw 通道就别走 API**（README 就是这么绕开 60 次/小时的）；**失败态要进 payload**（`state` / `note`），页面才有话可说，而不是空白。
+
 ### 8.2 新增一种可翻译的内容
 
 `services/translation/translation_service.py` 的约定：

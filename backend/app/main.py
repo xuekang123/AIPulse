@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.routers import (
     catalog_router,
     digest_router,
+    github_repo_detail_router,
     github_router,
     health_router,
     news_detail_stage_router,
@@ -113,6 +114,9 @@ def create_app() -> FastAPI:
     # 分阶段详情接口（overview / source / translation / content / insight）要在 news_router 之前匹配？
     # 不需要：两者路径段数不同（3 段 vs 2 段），不存在抢占；顺序只影响 OpenAPI 展示
     api_router.include_router(news_detail_stage_router.router)
+    # 仓库详情的四个阶段接口（overview / readme / issues / insight）比榜单路由多一段路径，
+    # 两者不会互相抢占；先注册阶段路由，OpenAPI 里也更好找
+    api_router.include_router(github_repo_detail_router.router)
     api_router.include_router(github_router.router)
     api_router.include_router(digest_router.router)
     api_router.include_router(settings_router.router)
