@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # -- 基础信息 --
     app_name: str = "AI Pulse Agent"
-    app_version: str = "0.6.0"
+    app_version: str = "0.7.0"
     api_prefix: str = "/api"
     cors_allow_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -29,8 +29,11 @@ class Settings(BaseSettings):
     sqlite_path: Path = BACKEND_DIR / "var" / "ai_pulse.sqlite3"
 
     # -- 抓取 --
-    http_timeout_seconds: float = 12.0
+    # 20s：OpenAI 的 RSS 单篇体积近 1MB，12s 在并发抓取时会被挤成超时
+    http_timeout_seconds: float = 20.0
     http_user_agent: str = "AIPulseAgent/0.2 (+https://github.com/trending)"
+    # 出口代理：留空则自动使用 Windows 系统代理（浏览器能上、后端抓不到就是因为这条）
+    http_proxy: str = ""
     # 新闻/媒体窗口：决定「今日简报」收录多久以内的稿件
     news_lookback_hours: int = 24
     # 访谈窗口：播客是周更节奏，24 小时窗口会永远为空，因此单独放宽

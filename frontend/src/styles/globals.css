@@ -1003,6 +1003,9 @@ ul {
   padding-bottom: 2px;
   min-width: 0;
   scrollbar-width: thin;
+  /* 芯片多到超宽时右边缘渐隐：明确表示「还能往右滚」，
+     否则最后一个公司名会被卡片边框切掉半个字，看起来像排版错误 */
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
 }
 
 .chip-line__scroll::-webkit-scrollbar {

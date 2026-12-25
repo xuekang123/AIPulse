@@ -13,7 +13,7 @@ from app.core.settings import get_settings
 from app.domain.enums.source_kind import SourceKind
 from app.domain.models.daily_digest import SourceStatus
 from app.domain.registry.source_catalog import NewsFeedSource
-from app.tools.http_client_tool import create_http_client
+from app.tools.http_client_tool import describe_network_error, get_with_egress_fallback
 from app.tools.raw_news_item import RawNewsItem
 
 logger = get_logger(__name__)
@@ -41,6 +41,14 @@ def _parse_published(entry, fallback: datetime) -> datetime:
     return fallback
 
 
+def _entry_outlet(entry) -> str:
+    """Google News 条目的 <source> 是原始媒体名；取不到就返回空串。"""
+    source = getattr(entry, "source", None)
+    if isinstance(source, dict):
+        return strip_html(str(source.get("title") or ""))[:40]
+    return ""
+
+
 def fetch_feed_items(
     feed: NewsFeedSource,
     max_items: int | None = None,
@@ -52,18 +60,17 @@ def fetch_feed_items(
     started = time.perf_counter()
 
     try:
-        with create_http_client() as client:
-            response = client.get(feed.feed_url)
-            response.raise_for_status()
+        response = get_with_egress_fallback(feed.feed_url)
         parsed = feedparser.parse(response.content)
     except Exception as error:  # noqa: BLE001 - 任何网络/解析问题都只降级该源
-        logger.warning("feed failed: %s (%s)", feed.source_name, error)
+        reason = describe_network_error(feed.feed_url, error)
+        logger.warning("feed failed: %s (%s)", feed.source_name, reason)
         return [], SourceStatus(
             source_name=feed.source_name,
             source_kind=feed.source_kind,
             status="failed",
             latency_ms=int((time.perf_counter() - started) * 1000),
-            message=str(error)[:200],
+            message=reason[:200],
         )
 
     now = datetime.now(timezone.utc)
@@ -87,7 +94,9 @@ def fetch_feed_items(
                 url=link,
                 summary=summary[:600],
                 published_at=published_at,
-                source_name=feed.source_name,
+                # Google News 只是聚合器：条目自带真实媒体名，直接用它，
+                # 否则列表里全都显示「Google News · 公司动态」，看不出是哪家媒体在报
+                source_name=_entry_outlet(entry) or feed.source_name,
                 source_kind=feed.source_kind,
                 company_hint=feed.default_company,
                 language=feed.language,

@@ -16,6 +16,7 @@ from app.repositories.article_enrichment_repository import (
     get_content,
     save_content,
 )
+from app.tools.http_client_tool import get_with_egress_fallback
 
 logger = get_logger(__name__)
 
@@ -87,24 +88,22 @@ def fetch_content(article_id: str, url: str, *, force: bool = False) -> ContentR
 
     record = ContentRecord(article_id=article_id, fetched_at=datetime.now(timezone.utc).isoformat())
     try:
-        with httpx.Client(
+        response = get_with_egress_fallback(
+            url,
             timeout=10.0,
-            follow_redirects=True,
             headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en,zh-CN;q=0.8"},
-        ) as client:
-            response = client.get(url)
-            response.raise_for_status()
-            content_type = response.headers.get("content-type", "")
-            if "html" not in content_type and "xml" not in content_type:
-                record.note = f"该链接不是网页正文（{content_type or '未知类型'}），无法抽取文本"
+        )
+        content_type = response.headers.get("content-type", "")
+        if "html" not in content_type and "xml" not in content_type:
+            record.note = f"该链接不是网页正文（{content_type or '未知类型'}），无法抽取文本"
+        else:
+            text = extract_paragraphs(response.text)
+            if text:
+                record.ok = True
+                record.text = text
+                record.note = f"已抓取 {len(text)} 字符正文（只取可见段落，不含脚本与导航）"
             else:
-                text = extract_paragraphs(response.text)
-                if text:
-                    record.ok = True
-                    record.text = text
-                    record.note = f"已抓取 {len(text)} 字符正文（只取可见段落，不含脚本与导航）"
-                else:
-                    record.note = "页面能打开但没有可识别的正文段落（可能由 JS 渲染）"
+                record.note = "页面能打开但没有可识别的正文段落（可能由 JS 渲染）"
     except httpx.HTTPStatusError as error:
         record.note = f"站点返回 HTTP {error.response.status_code}，正文抓取失败"
     except Exception as error:  # noqa: BLE001 - 抓不到正文不该影响详情页

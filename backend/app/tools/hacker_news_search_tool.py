@@ -8,7 +8,7 @@ from app.core.settings import get_settings
 from app.domain.enums.source_kind import SourceKind
 from app.domain.models.daily_digest import SourceStatus
 from app.domain.registry.source_catalog import HACKER_NEWS_ALGOLIA_SEARCH_URL
-from app.tools.http_client_tool import create_http_client
+from app.tools.http_client_tool import describe_network_error, get_with_egress_fallback
 from app.tools.raw_news_item import RawNewsItem
 
 logger = get_logger(__name__)
@@ -33,18 +33,17 @@ def search_stories(
         "numericFilters": f"points>{min_points},created_at_i>{threshold}",
     }
     try:
-        with create_http_client() as client:
-            response = client.get(HACKER_NEWS_ALGOLIA_SEARCH_URL, params=params)
-            response.raise_for_status()
-            payload = response.json()
+        response = get_with_egress_fallback(HACKER_NEWS_ALGOLIA_SEARCH_URL, params=params)
+        payload = response.json()
     except Exception as error:  # noqa: BLE001
-        logger.warning("hacker news failed (%s): %s", query, error)
+        reason = describe_network_error(HACKER_NEWS_ALGOLIA_SEARCH_URL, error)
+        logger.warning("hacker news failed (%s): %s", query, reason)
         return [], SourceStatus(
             source_name=label,
             source_kind=SourceKind.COMMUNITY,
             status="failed",
             latency_ms=int((time.perf_counter() - started) * 1000),
-            message=str(error)[:200],
+            message=reason[:200],
         )
 
     items: list[RawNewsItem] = []

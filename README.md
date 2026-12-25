@@ -5,7 +5,7 @@
 - 前端：React 18 + Vite 6 + TypeScript + Recharts
 - 后端：Python + FastAPI + LangGraph（状态图编排）+ SQLite
 - 形态：单仓前后端分离，生产模式由 FastAPI 直接托管前端构建产物，一条命令起一个端口
-- 版本：v0.6（2026-12-25，外壳锁视口 + 详情页两栏各自滚动 + AI 解读默认折叠、原站被拒时收缩成说明卡）
+- 版本：v0.7（2026-12-25，后端接入出口代理：Google News 通道启用、Hugging Face / OpenAI 官方恢复；渠道失败原因给人话）
 
 ![每日简报](docs/screenshots/dashboard-desktop.png)
 
@@ -184,7 +184,8 @@ cd ..\backend
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `AI_PULSE_SQLITE_PATH` | `var/ai_pulse.sqlite3` | 数据库路径 |
-| `AI_PULSE_HTTP_TIMEOUT_SECONDS` | `12` | 单次抓取超时 |
+| `AI_PULSE_HTTP_TIMEOUT_SECONDS` | `20` | 单次抓取超时（OpenAI 的 RSS 单篇近 1MB，12s 在并发时会被挤爆） |
+| `AI_PULSE_HTTP_PROXY` | 空（自动读 Windows 系统代理） | 出口代理，如 `http://127.0.0.1:10090`；**浏览器能上、后端抓不到就是这个原因**，详见 `docs/迭代-v0.7-出口代理与海外渠道.md` |
 | `AI_PULSE_NEWS_LOOKBACK_HOURS` | `24` | 新闻媒体时间窗 |
 | `AI_PULSE_OFFICIAL_LOOKBACK_HOURS` | `72` | 官方博客时间窗 |
 | `AI_PULSE_INTERVIEW_LOOKBACK_HOURS` | `168` | 访谈 / 一手声音时间窗 |
@@ -343,7 +344,9 @@ cd ..\backend
 
 - 抓取依赖公开 RSS 与页面结构，站点改版会导致单通道失效；失败只降级不报错，看板会明确标出哪个通道挂了。
 - **未配置 LLM key 且本机无 Ollama 时，`ai_summary` 为空**，界面显示「原文摘录」。这是刻意的诚实降级：规则无法生成中文摘要，宁可留空也不把原文截断当摘要。配上 key 或装 Ollama 后自动切换，无需改代码。
-- 中国网络下 Google / xAI / Mistral / NVIDIA 的官方口径基本抓不到（`blog.google`、`x.ai`、`mistral.ai` 均超时），覆盖以可公开访问的 RSS 为界；要补这一块需要可用的出口代理。
+- **后端默认不读系统代理**：浏览器能打开 Hugging Face / Google News，是因为系统代理（Internet 选项）只对浏览器生效；Python 进程直连会 ConnectTimeout，界面就显示「抓取失败 / Google News 未启用」。v0.7 起后端按「`AI_PULSE_HTTP_PROXY` → Windows 系统代理 → 直连」的优先级选出口，并在网络层失败时换另一条出口重试一次；代理开关 60 秒内自动生效，不需要重启。**代理没开时，被墙的域名仍然会失败**——这是网络事实，不是程序 bug。
+- 中国网络下 Google / xAI / Mistral / NVIDIA 的官方口径基本抓不到（`blog.google`、`x.ai`、`mistral.ai` 均超时），覆盖以可公开访问的 RSS 为界；v0.7 接上出口代理后，Google News 与 Hugging Face 已能抓到，其余站点取决于代理线路质量。
+- Google News 是聚合器：条目里显示的媒体名取自 RSS 的 `<source>`（如 The New York Times / Reuters），质量参差不齐，个别小站（Yahoo Finance、Motley Fool 之类）也会混进来；要更干净的源，优先看「官方一手」与「访谈」两个通道。
 - GitHub「今日涨星」来自 Trending 页面口径，与 GitHub 官方 API 的 star 事件流不完全等价；周榜为快照差值，冷启动首日没有历史快照时会退回 Trending 周口径。
 - 开源生态（`open_source`）分类当前常态是 0 条：开源发布类消息多走 GitHub / X，公开 RSS 里很难稳定命中，属数据源限制而非规则缺陷。
 - 目前只做只读聚合，不做推送；定时刷新默认 3 小时一次。
@@ -357,4 +360,4 @@ cd ..\backend
 - 展开完整解读时，解读与下方分栏按比例共享高度（分栏保底 42% / 220px），两边都是内部滚动——即「展开」不等于「整页往下铺」，深读靠各自窗口滚。
 - 本仓库的窄屏截图是 500 CSS 宽实拍（Chrome 无头窗口下限）；320–390px 的布局由 CSS 保证，未逐机型实拍。
 
-扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)。
+扩展方式（加公司、加分类、加渠道、换摘要模型、改移动端）见 [docs/extension-guide.md](docs/extension-guide.md)。本轮按验收清单的逐条整改结论见 [docs/验收整改报告-v0.2.md](docs/验收整改报告-v0.2.md)，v0.3 主题与配置见 [docs/迭代-v0.3-主题与配置.md](docs/迭代-v0.3-主题与配置.md)，v0.4 详情页与翻译见 [docs/迭代-v0.4-详情页与翻译.md](docs/迭代-v0.4-详情页与翻译.md)，v0.5 解读与滚动翻译见 [docs/迭代-v0.5-解读与滚动翻译.md](docs/迭代-v0.5-解读与滚动翻译.md)，v0.6 模块内滚动与折叠解读见 [docs/迭代-v0.6-模块内滚动与折叠解读.md](docs/迭代-v0.6-模块内滚动与折叠解读.md)，v0.7 出口代理与海外渠道见 [docs/迭代-v0.7-出口代理与海外渠道.md](docs/迭代-v0.7-出口代理与海外渠道.md)。

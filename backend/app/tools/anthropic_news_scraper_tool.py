@@ -13,7 +13,7 @@ from app.domain.enums.ai_company import AiCompany
 from app.domain.enums.source_kind import SourceKind
 from app.domain.models.daily_digest import SourceStatus
 from app.domain.registry.source_catalog import ANTHROPIC_NEWS_PAGE_URL
-from app.tools.http_client_tool import create_http_client
+from app.tools.http_client_tool import describe_network_error, get_with_egress_fallback
 from app.tools.raw_news_item import RawNewsItem
 from app.tools.rss_feed_reader_tool import strip_html
 
@@ -39,18 +39,17 @@ def _parse_date(raw: str, fallback: datetime) -> datetime:
 def fetch_anthropic_news(max_items: int = 6, lookback_hours: int = 168) -> tuple[list[RawNewsItem], SourceStatus]:
     started = time.perf_counter()
     try:
-        with create_http_client() as client:
-            response = client.get(ANTHROPIC_NEWS_PAGE_URL)
-            response.raise_for_status()
-            page = response.text
+        response = get_with_egress_fallback(ANTHROPIC_NEWS_PAGE_URL)
+        page = response.text
     except Exception as error:  # noqa: BLE001
-        logger.warning("anthropic news page failed: %s", error)
+        reason = describe_network_error(ANTHROPIC_NEWS_PAGE_URL, error)
+        logger.warning("anthropic news page failed: %s", reason)
         return [], SourceStatus(
             source_name="Anthropic 官方",
             source_kind=SourceKind.OFFICIAL_BLOG,
             status="failed",
             latency_ms=int((time.perf_counter() - started) * 1000),
-            message=str(error)[:200],
+            message=reason[:200],
         )
 
     now = datetime.now(timezone.utc)

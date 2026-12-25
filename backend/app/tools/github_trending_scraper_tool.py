@@ -12,7 +12,7 @@ from app.domain.enums.trending_period import TrendingPeriod
 from app.domain.models.daily_digest import SourceStatus
 from app.domain.models.github_repository import GithubRepository
 from app.domain.registry.source_catalog import GITHUB_TRENDING_BASE_URL
-from app.tools.http_client_tool import create_http_client
+from app.tools.http_client_tool import describe_network_error, get_with_egress_fallback
 from app.tools.rss_feed_reader_tool import strip_html
 
 logger = get_logger(__name__)
@@ -54,18 +54,17 @@ def fetch_trending(
     started = time.perf_counter()
 
     try:
-        with create_http_client() as client:
-            response = client.get(url)
-            response.raise_for_status()
-            html_text = response.text
+        response = get_with_egress_fallback(url)
+        html_text = response.text
     except Exception as error:  # noqa: BLE001
-        logger.warning("github trending failed (%s): %s", since, error)
+        reason = describe_network_error(url, error)
+        logger.warning("github trending failed (%s): %s", since, reason)
         return [], SourceStatus(
             source_name=f"GitHub Trending ({since})",
             source_kind="github",
             status="failed",
             latency_ms=int((time.perf_counter() - started) * 1000),
-            message=str(error)[:200],
+            message=reason[:200],
         )
 
     blocks = _ARTICLE_PATTERN.findall(html_text)

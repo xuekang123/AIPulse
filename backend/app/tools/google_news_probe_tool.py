@@ -8,15 +8,15 @@
 
 from datetime import datetime, timedelta, timezone
 
-import httpx
-
 from app.core.logging_config import get_logger
 from app.core.settings import get_settings
 from app.domain.registry.source_catalog import GOOGLE_NEWS_RSS_SEARCH_URL
+from app.tools.http_client_tool import describe_network_error, get_with_egress_fallback
 
 logger = get_logger(__name__)
 
 _PROBE_TTL = timedelta(minutes=10)
+_PROBE_TIMEOUT_SECONDS = 8.0
 _probe_result: tuple[bool, str] | None = None
 _probed_at: datetime | None = None
 
@@ -29,13 +29,13 @@ def probe_google_news(force: bool = False) -> tuple[bool, str]:
 
     url = f"{GOOGLE_NEWS_RSS_SEARCH_URL}?q=OpenAI&hl=en-US&gl=US&ceid=US:en"
     try:
-        with httpx.Client(timeout=5.0, follow_redirects=True) as client:
-            response = client.get(url, headers={"User-Agent": "AIPulseAgent/0.2"})
-            response.raise_for_status()
-            ok = "<rss" in response.text[:400].lower()
+        # 与采集走同一条出口（配置代理 > 系统代理 > 直连），否则会出现
+        # 「浏览器能打开 Google News，但这里探测超时、通道被判定未启用」的错配
+        response = get_with_egress_fallback(url, timeout=_PROBE_TIMEOUT_SECONDS)
+        ok = "<rss" in response.text[:400].lower()
         result = (ok, "" if ok else "返回内容不是 RSS")
     except Exception as error:  # noqa: BLE001
-        result = (False, f"{type(error).__name__}: {str(error)[:80]}")
+        result = (False, describe_network_error(url, error)[:120])
 
     _probe_result, _probed_at = result, now
     logger.info("google news probe: %s (%s)", "reachable" if result[0] else "unreachable", result[1] or "ok")
