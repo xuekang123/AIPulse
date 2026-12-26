@@ -63,7 +63,7 @@ class ContentOut(BaseModel):
     text: str = ""
     chars: int = 0
     note: str = ""
-    source: str = "rss"  # page | rss
+    source: str = "rss"  # page=抓原页面 | feed=该站 RSS 全文 | rss=只有摘要
     fallback_text: str = ""
     # 正文按段翻译的块大小与总块数，前端据此做滚动加载
     chunk_size: int = 0

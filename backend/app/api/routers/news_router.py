@@ -190,7 +190,9 @@ def read_content_chunk_translations(
     if article is None:
         raise HTTPException(status_code=404, detail="未找到该条新闻")
 
-    content = get_content(article.id) or fetch_content(article.id, article.url)
+    content = get_content(article.id) or fetch_content(
+        article.id, article.url, source_name=article.source_name
+    )
     if not content.ok or not content.text:
         return ContentChunkBatchOut(chunk_size=0, chunk_count=0, items=[])
 

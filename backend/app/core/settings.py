@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # -- 基础信息 --
     app_name: str = "AI Pulse Agent"
-    app_version: str = "0.11.0"
+    app_version: str = "0.11.1"
     api_prefix: str = "/api"
     cors_allow_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -86,3 +86,4 @@ class Settings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return Settings()
+

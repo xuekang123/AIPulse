@@ -15,7 +15,8 @@ from app.services.translation.content_chunk_service import (
 
 
 def build_content(article: NewsArticle, original_url: str, *, refresh: bool = False) -> dict:
-    record = fetch_content(article.id, original_url, force=refresh)
+    # 带上 source_name：站点用 WAF 拦住抓取时（如虎嗅），改从该站 RSS 全文取正文
+    record = fetch_content(article.id, original_url, source_name=article.source_name, force=refresh)
 
     chunk_meta: dict = {"chunk_size": 0, "chunk_count": 0, "chunks": []}
     translated: list[dict] = []
@@ -44,7 +45,7 @@ def build_content(article: NewsArticle, original_url: str, *, refresh: bool = Fa
         "text": record.text,
         "chars": len(record.text),
         "note": record.note,
-        "source": "page" if record.ok else "rss",
+        "source": record.source or ("page" if record.ok else "rss"),
         # 解析过 Google News 中转链接后，这里给的是发布方真实地址；前端「打开原文」与内嵌窗口都用它
         "original_url": original_url,
         "is_aggregator_link": original_url != article.url,

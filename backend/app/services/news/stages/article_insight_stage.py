@@ -19,7 +19,7 @@ def build_insight(article: NewsArticle, original_url: str, *, refresh: bool = Fa
         article.raw_snippet or article.ai_summary,
         force=refresh,
     )
-    content = fetch_content(article.id, original_url, force=refresh)
+    content = fetch_content(article.id, original_url, source_name=article.source_name, force=refresh)
     media = detect_media(original_url)
 
     insight = build_article_insight(

@@ -3,6 +3,10 @@
 为什么需要它：RSS 给的 raw_snippet 往往只有一两句，详情页左侧要给出「根据原文实际内容」
 的翻译与解析。这里用朴素但可控的做法——抓页面、去脚本样式、取 <p> 段落——拿不到就
 如实说「站点拒绝抓取」，退回 RSS 摘要，不编造正文。
+
+v0.11.1：不少中文站点（虎嗅、36 氪等）对脚本直接返回阿里云 WAF 滑块验证页，
+页面里 0 个正文段落。这种情况先识别出来（不再笼统说「可能由 JS 渲染」），
+再退到该站 RSS 的 <description> 全文去取真实段落（见 feed_body_fallback_service）。
 """
 
 import re
@@ -16,6 +20,7 @@ from app.repositories.article_enrichment_repository import (
     get_content,
     save_content,
 )
+from app.services.content.feed_body_fallback_service import find_feed_body
 from app.tools.google_news_link_tool import is_google_news_link, resolve_google_news_link
 from app.tools.http_client_tool import get_with_egress_fallback
 
@@ -60,6 +65,25 @@ _SENTENCE_END = re.compile(r"[.!?。！？]")
 _JUNK_MARKERS = ("Skip to navigation", "Skip to main content", "Sign in", "Accept all cookies")
 # 正文最短可信长度：低于这个值说明容器没抓对，退回整页策略
 _MIN_ARTICLE_CHARS = 400
+
+# 人机验证 / 反爬挑战页的特征：命中就说明「页面能打开但不是文章」
+_CHALLENGE_MARKERS = (
+    "aliyun_waf",
+    "滑动验证页面",
+    "aliyun-slide",
+    "cf-challenge",
+    "cf_chl_opt",
+    "Just a moment...",
+    "Attention Required! | Cloudflare",
+    "Openresty Firewall",
+    "SecCheck",
+)
+
+
+def _is_challenge_page(html: str) -> bool:
+    """判断拿到的是一张「人机验证 / 反爬挑战」页，而不是文章页。"""
+    head = html[:8000]
+    return any(marker in head for marker in _CHALLENGE_MARKERS)
 
 
 def _is_menu_blob(text: str) -> bool:
@@ -118,11 +142,20 @@ def extract_paragraphs(html: str) -> str:
     return _BLANK_LINES.sub("\n\n", text)[:_MAX_CHARS]
 
 
-def fetch_content(article_id: str, url: str, *, force: bool = False) -> ContentRecord:
+def fetch_content(
+    article_id: str,
+    url: str,
+    *,
+    source_name: str = "",
+    force: bool = False,
+) -> ContentRecord:
     """抓正文并缓存 6 小时；失败也缓存，避免每次打开都去撞同一堵墙。
 
     `url` 可能是 Google News 的中转链接：那种页面只有一段样板文案，
     必须先换成发布方真实地址，否则正文只有 98 个字符、译文区一片空白。
+
+    `source_name` 用于「页面被人机验证拦住」时回到该站 RSS 取全文；
+    不传就只走页面抓取，行为和旧版一致。
     """
     cached = get_content(article_id)
     if cached and not force:
@@ -146,6 +179,8 @@ def fetch_content(article_id: str, url: str, *, force: bool = False) -> ContentR
             )
             save_content(record)
             return record
+
+    note_reason = ""
     try:
         response = get_with_egress_fallback(
             target_url,
@@ -154,25 +189,38 @@ def fetch_content(article_id: str, url: str, *, force: bool = False) -> ContentR
         )
         content_type = response.headers.get("content-type", "")
         if "html" not in content_type and "xml" not in content_type:
-            record.note = f"该链接不是网页正文（{content_type or '未知类型'}），无法抽取文本"
+            note_reason = f"该链接不是网页正文（{content_type or '未知类型'}），无法抽取文本"
+        elif _is_challenge_page(response.text):
+            note_reason = "原站点返回人机验证页（如阿里云 WAF 滑块 / Cloudflare 挑战），纯 HTTP 抓不到正文"
         else:
             text = extract_paragraphs(response.text)
             if text and _is_google_news_boilerplate(text):
                 # 兜底：解析失败但也没报错时，别把 Google 的样板文案当正文
-                record.note = "抓到的是 Google News 中转页的样板文案，不是文章正文，已丢弃"
-                record.ok = False
-                record.text = ""
+                note_reason = "抓到的是 Google News 中转页的样板文案，不是文章正文，已丢弃"
             elif text:
                 record.ok = True
                 record.text = text
+                record.source = "page"
                 record.note = f"已抓取 {len(text)} 字符正文（只取可见段落，不含脚本与导航）"
+                save_content(record)
+                return record
             else:
-                record.note = "页面能打开但没有可识别的正文段落（可能由 JS 渲染）"
+                note_reason = "页面能打开但没有可识别的正文段落（可能由 JS 渲染）"
     except httpx.HTTPStatusError as error:
-        record.note = f"站点返回 HTTP {error.response.status_code}，正文抓取失败"
+        note_reason = f"站点返回 HTTP {error.response.status_code}，正文抓取失败"
     except Exception as error:  # noqa: BLE001 - 抓不到正文不该影响详情页
         logger.info("content fetch failed for %s: %s", url, error)
-        record.note = f"正文抓取失败（{type(error).__name__}），已退回 RSS 摘要"
+        note_reason = f"正文抓取失败（{type(error).__name__}），已退回 RSS 摘要"
+
+    # 页面这条路走不通：回到该站 RSS 的 <description> 全文再试一次（虎嗅等站点即靠这条）
+    feed_text, feed_note = find_feed_body(source_name, target_url) if source_name else ("", "")
+    if feed_text:
+        record.ok = True
+        record.text = feed_text
+        record.source = "feed"
+        record.note = f"{note_reason}；{feed_note}"
+    else:
+        record.note = f"{note_reason}；{feed_note}" if feed_note else note_reason
 
     save_content(record)
     return record

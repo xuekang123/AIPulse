@@ -50,6 +50,8 @@ class ContentRecord:
     text: str = ""
     note: str = ""
     fetched_at: str = ""
+    # 正文来源：page=直接抓原页面，feed=站点拦抓后取自该站 RSS 全文，空=没抓到
+    source: str = ""
     # 正文中文译文（节选）单独存：翻译模型换了可以重算，不必重抓网页
     translation_zh: str = ""
     translation_note: str = ""
@@ -147,6 +149,7 @@ def get_content(article_id: str) -> ContentRecord | None:
         text=row["text"] or "",
         note=row["note"] or "",
         fetched_at=row["fetched_at"],
+        source=(row["source"] or "") if "source" in keys else "",
         translation_zh=(row["translation_zh"] or "") if "translation_zh" in keys else "",
         translation_note=(row["translation_note"] or "") if "translation_note" in keys else "",
         translation_source=(row["translation_source"] or "") if "translation_source" in keys else "",
@@ -158,15 +161,16 @@ def save_content(record: ContentRecord) -> None:
         connection.execute(
             """
             INSERT INTO article_contents (
-                article_id, ok, text, note, fetched_at,
+                article_id, ok, text, note, fetched_at, source,
                 translation_zh, translation_note, translation_source
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(article_id) DO UPDATE SET
                 ok = excluded.ok,
                 text = excluded.text,
                 note = excluded.note,
                 fetched_at = excluded.fetched_at,
+                source = excluded.source,
                 translation_zh = excluded.translation_zh,
                 translation_note = excluded.translation_note,
                 translation_source = excluded.translation_source
@@ -177,6 +181,7 @@ def save_content(record: ContentRecord) -> None:
                 record.text,
                 record.note,
                 record.fetched_at or _now_iso(),
+                record.source,
                 record.translation_zh,
                 record.translation_note,
                 record.translation_source,

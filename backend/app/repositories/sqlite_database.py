@@ -86,6 +86,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
         text        TEXT DEFAULT '',
         note        TEXT DEFAULT '',
         fetched_at  TEXT NOT NULL,
+        source      TEXT DEFAULT '',
         translation_zh     TEXT DEFAULT '',
         translation_note   TEXT DEFAULT '',
         translation_source TEXT DEFAULT ''
@@ -130,6 +131,7 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
 COLUMN_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("news_articles", "summary_mode", "TEXT DEFAULT 'excerpt'"),
     # v0.4：正文译文也落缓存，避免每次打开详情页都重新调用模型
+    ("article_contents", "source", "TEXT DEFAULT ''"),
     ("article_contents", "translation_zh", "TEXT DEFAULT ''"),
     ("article_contents", "translation_note", "TEXT DEFAULT ''"),
     ("article_contents", "translation_source", "TEXT DEFAULT ''"),

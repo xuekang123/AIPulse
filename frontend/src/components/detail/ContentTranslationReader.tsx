@@ -169,6 +169,14 @@ export function ContentTranslationReader({
           <span className="analysis__block-tag">
             {total > 0 ? `已译 ${translatedCount}/${total} 段 · 模块内滚动续翻` : "按段翻译"}
           </span>
+          {content.source === "feed" ? (
+            <span
+              className="analysis__block-tag analysis__block-tag--muted"
+              title={content.note}
+            >
+              正文来自该站 RSS 全文
+            </span>
+          ) : null}
         </h3>
         <button
           type="button"

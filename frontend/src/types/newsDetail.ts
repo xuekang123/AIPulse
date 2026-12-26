@@ -23,7 +23,8 @@ export interface ArticleContent {
   text: string;
   chars: number;
   note: string;
-  source: "page" | "rss";
+  /** page=直接抓原页面；feed=原页面被人机验证拦住，正文取自该站 RSS 全文；rss=只有摘要 */
+  source: "page" | "feed" | "rss";
   /** ok=false 时后端回填的 RSS 摘要，保证左栏不空白 */
   fallback_text: string;
   /** 发布方真实地址（Google News 中转链接会被解析成原文地址）；「打开原文」与内嵌窗口用它 */
